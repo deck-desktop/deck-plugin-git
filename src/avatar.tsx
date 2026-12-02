@@ -61,14 +61,15 @@ export function pictureFailed(root: string, email: string) {
 }
 
 /** The author as the commit's node, ringed in its lane's colour — GitKraken's graph reads this way. */
-export function AvatarNode({ root, x, y, ring, name, email }: { root: string; x: number; y: number; ring: string; name: string; email: string }) {
+/** `card` false: no author card on hover, where the row shows a card of its own (the graph-only rows). */
+export function AvatarNode({ root, x, y, ring, name, email, card = true }: { root: string; x: number; y: number; ring: string; name: string; email: string; card?: boolean }) {
   const { color, initials } = avatarOf(name, email);
   const url = usePicture(root, email);
   const clip = "av" + useId().replace(/[^\w-]/g, "");
   const hover = useHoverCard();
   const r = 10;
   return (
-    <g onPointerEnter={hover.enter} onPointerLeave={hover.leave}>
+    <g onPointerEnter={card ? (e) => hover.enter(e) : undefined} onPointerLeave={card ? hover.leave : undefined}>
       {hover.at && <AuthorCard at={hover.at} root={root} name={name} email={email} />}
       <circle cx={x} cy={y} r={r} fill={color} stroke={ring} strokeWidth={1.5} />
       {url ? <>
@@ -93,17 +94,17 @@ export function Avatar({ root, name, email, className }: { root: string; name: s
     : <span className={className + " grid place-items-center text-[10px] font-semibold text-white"} style={{ background: color }} aria-hidden>{initials}</span>;
 }
 
-/** Where an avatar under the pointer is, once it has rested there a moment; null otherwise. */
-function useHoverCard() {
-  const [at, setAt] = useState<{ rect: DOMRect; doc: Document } | null>(null);
+/** Where an element under the pointer is, once it has rested there a moment, with what it shows; null otherwise. */
+export function useHoverCard<T = undefined>() {
+  const [at, setAt] = useState<{ rect: DOMRect; doc: Document; value?: T } | null>(null);
   const timer = useRef(0);
   useEffect(() => () => window.clearTimeout(timer.current), []);
   return {
     at,
-    enter: (e: PointerEvent<Element>) => {
+    enter: (e: PointerEvent<Element>, value?: T) => {
       const el = e.currentTarget;
       window.clearTimeout(timer.current);
-      timer.current = window.setTimeout(() => setAt({ rect: el.getBoundingClientRect(), doc: el.ownerDocument }), 300);
+      timer.current = window.setTimeout(() => setAt({ rect: el.getBoundingClientRect(), doc: el.ownerDocument, value }), 300);
     },
     leave: () => { window.clearTimeout(timer.current); setAt(null); },
   };

@@ -6,14 +6,15 @@
 // around it, and switching to the workspace's editor took the graph off screen while you were
 // still reading it — so the pane carries the two pieces of the editor it needs: the Commit panel
 // and a read-only diff per file.
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { getPending, subscribePending, takePending } from "./pending";
-import { ArrowLeft, FolderGit2, X } from "lucide-react";
+import { ArrowLeft, ChevronLeft, ChevronRight, FolderGit2, X } from "lucide-react";
 import { GitGraph, commitFileSides, WORKTREE } from "./GitGraph";
 import { isOtherWork, OTHER_WORK } from "./worktreehomes";
 import { WorkPanel, statusFileSides, rowKey } from "./WorkPanel";
 import { PrList, PrView } from "./PrReview";
 import { CommitPanel } from "./CommitPanel";
+import { CommitModal } from "./CommitModal";
 import { MonacoDiff, applyLineChanges, type HunkAction } from "../shim/ui.js";
 import { fsWrite } from "../shim/bridge.js";
 import { gitSetIndexContent } from "./git";
@@ -25,6 +26,8 @@ import { RepoSelect, RepoTabs, useRepoList, useRepoTabs } from "./RepoTabs";
 import { projectFolders, uniqueRepos } from "./folders";
 import { useLayout } from "../shim/terminals.js";
 import { FileIcon } from "../shim/ui.js";
+import { buildChangeTree } from "../shim/ui.js";
+import { stackPanel, treeOrder } from "./narrow";
 import { ConfirmDialog, type ConfirmState } from "../shim/ui.js";
 import { useResize } from "../shim/ui.js";
 import { useEditorSettings } from "../shim/ui.js";
@@ -108,6 +111,19 @@ export default function GraphPane({ cwd, paneId }: { cwd: string; paneId?: strin
   // A fix pressed in an error (ErrorText) runs in a terminal tab or a card: the error goes.
   useEffect(() => { const close = () => setConfirm(null); window.addEventListener(FIX_STARTED, close); return () => window.removeEventListener(FIX_STARTED, close); }, []);
   const [sideW, sideDrag] = useResize({ initial: 300, min: 160, max: 520, direction: "horizontal", invert: true });
+  // A thin pane has no room for the side panel: it opens over the whole window instead (CommitModal).
+  // Decided by the pane's width, never the graph's, which the panel's own move would change back.
+  const paneRef = useRef<HTMLDivElement>(null);
+  const [stack, setStack] = useState(false);
+  useEffect(() => {
+    const el = paneRef.current;
+    if (!el) return;
+    const ro = new ResizeObserver(([e]) => setStack(stackPanel(e.contentRect.width, sideW)));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [sideW]);
+  // Closing the panel in its dialog closes the diff in it too; beside the graph, the diff stays.
+  const closeCommit = () => { setCommit(null); setPrsOpen(false); if (stack) setDiff(null); };
   useEffect(() => { kept.set(place, { diff, commit, repo, file }); }, [place, diff, commit, repo, file]);
   // A commit Deck asked for (the Editor's blame hash): open its repo, unfiltered, with the commit
   // expanded in the graph and its files in the side panel.
@@ -215,18 +231,91 @@ export default function GraphPane({ cwd, paneId }: { cwd: string; paneId?: strin
     };
   };
 
+  // A commit's diff steps to the file before or after it, in the order its panel lists them.
+  const order = commit && diff?.id.startsWith(`${commit.hash}:`) && commit.hash !== WORKTREE && !isOtherWork(commit.hash)
+    ? (treeView ? treeOrder(buildChangeTree(commit.files)) : commit.files) : [];
+  const at = commit ? order.findIndex((f) => diff?.id === `${commit.hash}:${f.rel}`) : -1;
+  const stepFile = (d: 1 | -1) => {
+    const f = order[at + d];
+    if (f && commit) void openDiff(commit.hash, commit.meta?.parents[0] ?? `${commit.hash}^`, f);
+  };
+
+  // The file's diff: in the pane in place of the graph, or in the dialog beside the panel.
+  const paneDiff = stack ? null : diff;
+  const diffBar = diff && (
+    <div className="flex h-9 shrink-0 items-center gap-2 border-b border-subtle px-1.5 text-[12.5px]">
+      {!stack && (
+        <button onClick={() => setDiff(null)} title="Back to the graph (Esc)" className={backBtn}>
+          <ArrowLeft size={13} /> Graph
+        </button>
+      )}
+      <FileIcon icon={theme.file(baseName(diff.path))} size={15} />
+      <span className="min-w-0 flex-1 truncate text-text-primary" title={diff.path}>{diff.title}</span>
+      {at >= 0 && order.length > 1 && (
+        <>
+          <span className="shrink-0 text-[11px] tabular-nums text-text-muted">{at + 1} / {order.length}</span>
+          <button onClick={() => stepFile(-1)} disabled={at === 0} title="Previous file" className={toolBtn + " disabled:opacity-40"}><ChevronLeft size={14} /></button>
+          <button onClick={() => stepFile(1)} disabled={at === order.length - 1} title="Next file" className={toolBtn + " disabled:opacity-40"}><ChevronRight size={14} /></button>
+        </>
+      )}
+      <button onClick={() => setDiff(null)} title="Close" className={toolBtn}><X size={14} /></button>
+    </div>
+  );
+  const diffBody = diff && (
+    <>
+      {diff?.media && (
+        <MediaDiff key={diff.id} path={diff.media.file} oldBytes={diff.media.old} newBytes={diff.media.nu}
+          gone={diff.media.gone} oldLabel={diff.media.labels[0]} newLabel={diff.media.labels[1]} />
+      )}
+      {diff?.conflict && (
+        <ConflictView key={diff.id} root={repo} row={diff.conflict} onConfirm={setConfirm} onResolved={() => setDiff(null)} />
+      )}
+      {diff && !diff.media && !diff.conflict && (
+        <MonacoDiff key={`${diff.id}:${diff.v ?? 0}`} path={diff.path} head={diff.base} work={diff.mod}
+          sideBySide={settings.diffSideBySide} readOnly rev={0} onChange={() => {}}
+          hunkAction={diff.row ? hunkAction(diff.row) : undefined} />
+      )}
+    </>
+  );
+  const panelBody = (
+    <>
+      {prsOpen ? (
+        <PrList root={repo} selected={pr} onOpen={(n, title) => { setPr(n); setPrTitle(title); setDiff(null); if (stack) setPrsOpen(false); }} onClose={() => setPrsOpen(false)} />
+      ) : commit && (commit.hash === WORKTREE || isOtherWork(commit.hash)) ? (
+        <WorkPanel key={workRoot} root={workRoot} polled={workRoot === repo ? undefined : workTick} theme={theme} onConfirm={setConfirm}
+          selected={diff?.id.startsWith(`${WORKTREE}:`) ? diff.id.slice(WORKTREE.length + 1) : undefined}
+          treeView={treeView} onToggleTree={() => setTreeView((t) => !t)}
+          onOpenFile={(r) => void openStatusDiff(r)} onClose={closeCommit}
+          onFileHistory={(r) => showFile(r.rel)}
+          // In the workspace's editor, as a ctrl-clicked path in a terminal opens: Terminals
+          // claims the event and switches to that editor.
+          onEditFile={(r) => window.dispatchEvent(new CustomEvent("deck-term-open", { detail: { path: r.path }, cancelable: true }))} />
+      ) : commit && <CommitPanel
+        view={commit} root={repo} busy={busy} treeView={treeView} onToggleTree={() => setTreeView((t) => !t)} theme={theme}
+        onOpenFile={(f) => void openDiff(commit.hash, commit.meta?.parents[0] ?? `${commit.hash}^`, f)}
+        // The working-tree file, in the workspace's editor tab — as the uncommitted rows do.
+        onEditFile={(f) => window.dispatchEvent(new CustomEvent("deck-term-open", { detail: { path: `${repo}/${f.rel}` }, cancelable: true }))}
+        onClose={closeCommit}
+        // The file whose diff is open (its id is `<hash>:<rel>`), else the one whose history shows.
+        onFileHistory={(f) => showFile(f.rel)}
+        activeRel={diff?.id.startsWith(`${commit.hash}:`) ? diff.id.slice(commit.hash.length + 1) : file ?? undefined}
+      />}
+    </>
+  );
+
   return (
     // Esc leaves a diff or a pull request from anywhere in the pane — the side panel included,
     // where the click that opened it left the focus. A field that used Esc itself (search) has
     // already handled it.
-    <div className="flex min-h-0 min-w-0 flex-1" onKeyDown={(e) => {
+    <div ref={paneRef} className={"flex min-h-0 min-w-0 flex-1" + (stack ? " flex-col" : "")} onKeyDown={(e) => {
       if (e.key !== "Escape" || e.defaultPrevented) return;
       if (diff) { e.preventDefault(); setDiff(null); } else if (pr != null) { e.preventDefault(); setPr(null); }
+      else if (stack && (commit || prsOpen)) { e.preventDefault(); closeCommit(); }
     }}>
       <div className="flex min-h-0 min-w-0 flex-1 flex-col">
         {/* Several repos under this folder, as tabs: above the graph, while it shows. */}
-        {repoTabs && repos && repos.length > 1 && !diff && pr == null && <RepoTabs repos={list.shown} hidden={list.hidden} repo={repo} onPick={pickRepo} onReorder={list.reorder} onHide={hideRepo} onShow={list.show} />}
-        {pr != null && !diff && (
+        {repoTabs && repos && repos.length > 1 && !paneDiff && pr == null && <RepoTabs repos={list.shown} hidden={list.hidden} repo={repo} onPick={pickRepo} onReorder={list.reorder} onHide={hideRepo} onShow={list.show} />}
+        {pr != null && !paneDiff && (
           <div className="flex h-9 shrink-0 items-center gap-2 border-b border-subtle px-1.5 text-[12.5px]">
             <button onClick={() => setPr(null)} title="Back to the graph (Esc)" className={backBtn}>
               <ArrowLeft size={13} /> Graph
@@ -235,21 +324,11 @@ export default function GraphPane({ cwd, paneId }: { cwd: string; paneId?: strin
             <button onClick={() => setPr(null)} title="Close" className={toolBtn}><X size={14} /></button>
           </div>
         )}
-        {diff && (
-          // Esc goes back too, from anywhere in the diff.
-          <div className="flex h-9 shrink-0 items-center gap-2 border-b border-subtle px-1.5 text-[12.5px]">
-            <button onClick={() => setDiff(null)} title="Back to the graph (Esc)" className={backBtn}>
-              <ArrowLeft size={13} /> Graph
-            </button>
-            <FileIcon icon={theme.file(baseName(diff.path))} size={15} />
-            <span className="min-w-0 flex-1 truncate text-text-primary" title={diff.path}>{diff.title}</span>
-            <button onClick={() => setDiff(null)} title="Close" className={toolBtn}><X size={14} /></button>
-          </div>
-        )}
+        {paneDiff && diffBar}
         <div className="relative min-h-0 flex-1">
           {/* Hidden rather than unmounted while a diff is showing, so going back to the graph
               keeps its scroll position. */}
-          <div className={diff || pr != null ? "hidden" : "h-full"}>
+          <div className={paneDiff || pr != null ? "hidden" : "h-full"}>
             {repos === null ? null
               : !repo ? (
                 <div className="flex h-full items-center justify-center px-6">
@@ -263,6 +342,8 @@ export default function GraphPane({ cwd, paneId }: { cwd: string; paneId?: strin
               : <GitGraph key={`${repo}:${file ?? ""}`} root={repo} onConfirm={setConfirm}
                   rel={file ?? undefined} onClearFile={() => setFile(null)} focusHash={focusHash}
                   onOpenCommit={(c, files, log) => { setPrsOpen(false);
+                    // In the dialog the diff sits beside the panel: another commit's would read as this one's.
+                    if (stack) setDiff(null);
                     // Another worktree's uncommitted row: its own folder's changes, in the same panel as ours.
                     if (isOtherWork(c.hash)) { setCommit({ hash: c.hash, files: [], log: [], meta: c }); return; }
                     void showCommit(c.hash, log, files && { files, meta: c }); }}
@@ -270,54 +351,28 @@ export default function GraphPane({ cwd, paneId }: { cwd: string; paneId?: strin
                   // Several repos under this folder, as a dropdown: it sits at the toolbar's left.
                   toolbarStart={repos.length > 1 && !repoTabs && <RepoSelect cwd={cwd} repos={[...list.shown, ...list.hidden]} repo={repo} onPick={pickRepo} />} />}
           </div>
-          {pr != null && !diff && (
+          {pr != null && !paneDiff && (
             <PrView key={`${repo}:${pr}`} root={repo} remote="origin" number={pr} theme={theme} onConfirm={setConfirm}
               onOpenCommit={(oid) => { setPrsOpen(false); void showCommit(oid); }} />
           )}
-          {diff?.media && (
-            <MediaDiff key={diff.id} path={diff.media.file} oldBytes={diff.media.old} newBytes={diff.media.nu}
-              gone={diff.media.gone} oldLabel={diff.media.labels[0]} newLabel={diff.media.labels[1]} />
-          )}
-          {diff?.conflict && (
-            <ConflictView key={diff.id} root={repo} row={diff.conflict} onConfirm={setConfirm} onResolved={() => setDiff(null)} />
-          )}
-          {diff && !diff.media && !diff.conflict && (
-            <MonacoDiff key={`${diff.id}:${diff.v ?? 0}`} path={diff.path} head={diff.base} work={diff.mod}
-              sideBySide={settings.diffSideBySide} readOnly rev={0} onChange={() => {}}
-              hunkAction={diff.row ? hunkAction(diff.row) : undefined} />
-          )}
+          {paneDiff && diffBody}
         </div>
       </div>
-      {(commit || prsOpen) && (
+      {/* On the right, as GitKraken has it: the graph reads left to right into the details. A thin
+          pane has no room for it beside or under the graph, so there it opens over the whole window,
+          a file's diff beside it. */}
+      {(commit || prsOpen) && (stack ? (
+        <CommitModal doc={paneRef.current?.ownerDocument ?? document} onClose={closeCommit} panel={panelBody}
+          diff={diff && <>{diffBar}<div className="relative min-h-0 flex-1">{diffBody}</div></>} />
+      ) : (
         <>
-          {/* On the right, as GitKraken has it: the graph reads left to right into the details. */}
           <div {...sideDrag} title="Drag to resize"
             className="my-3 w-1.5 shrink-0 cursor-col-resize rounded-full transition-colors hover:bg-[var(--accent)]" />
           <div className="my-1.5 mr-1.5 flex min-h-0 shrink-0 flex-col overflow-hidden rounded-[10px] border border-subtle bg-panel" style={{ width: sideW }}>
-            {prsOpen ? (
-              <PrList root={repo} selected={pr} onOpen={(n, title) => { setPr(n); setPrTitle(title); setDiff(null); }} onClose={() => setPrsOpen(false)} />
-            ) : commit && (commit.hash === WORKTREE || isOtherWork(commit.hash)) ? (
-              <WorkPanel key={workRoot} root={workRoot} polled={workRoot === repo ? undefined : workTick} theme={theme} onConfirm={setConfirm}
-                selected={diff?.id.startsWith(`${WORKTREE}:`) ? diff.id.slice(WORKTREE.length + 1) : undefined}
-                treeView={treeView} onToggleTree={() => setTreeView((t) => !t)}
-                onOpenFile={(r) => void openStatusDiff(r)} onClose={() => setCommit(null)}
-                onFileHistory={(r) => showFile(r.rel)}
-                // In the workspace's editor, as a ctrl-clicked path in a terminal opens: Terminals
-                // claims the event and switches to that editor.
-                onEditFile={(r) => window.dispatchEvent(new CustomEvent("deck-term-open", { detail: { path: r.path }, cancelable: true }))} />
-            ) : commit && <CommitPanel
-              view={commit} root={repo} busy={busy} treeView={treeView} onToggleTree={() => setTreeView((t) => !t)} theme={theme}
-              onOpenFile={(f) => void openDiff(commit.hash, commit.meta?.parents[0] ?? `${commit.hash}^`, f)}
-              // The working-tree file, in the workspace's editor tab — as the uncommitted rows do.
-              onEditFile={(f) => window.dispatchEvent(new CustomEvent("deck-term-open", { detail: { path: `${repo}/${f.rel}` }, cancelable: true }))}
-              onClose={() => setCommit(null)}
-              // The file whose diff is open (its id is `<hash>:<rel>`), else the one whose history shows.
-              onFileHistory={(f) => showFile(f.rel)}
-              activeRel={diff?.id.startsWith(`${commit.hash}:`) ? diff.id.slice(commit.hash.length + 1) : file ?? undefined}
-            />}
+            {panelBody}
           </div>
         </>
-      )}
+      ))}
       <ConfirmDialog state={confirm} onClose={() => setConfirm(null)} />
     </div>
   );

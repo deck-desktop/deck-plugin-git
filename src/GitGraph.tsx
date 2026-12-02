@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   Loader2, RefreshCw, GitBranch, Copy, Undo2, GitCommitHorizontal, Tag, RotateCcw, Check, Filter, GitMerge, Trash2, AlertTriangle,
-  ArrowDownToLine, ArrowUpFromLine, GitBranchPlus, Archive, ArchiveRestore, LogIn, Pencil, Search, X, Laptop, Cloud, GitPullRequest, History, FolderGit2,
+  ArrowDownToLine, ArrowUpFromLine, GitBranchPlus, GitPullRequestCreate, Archive, ArchiveRestore, LogIn, Pencil, Search, X, Laptop, Cloud, GitPullRequest, History, FolderGit2,
 } from "lucide-react";
 import {
   gitLogGraph, gitRefs, openExternal, gitStatus, gitFileBytes, fsReadBytes, type GraphCommit, type CommitFile, type GitRef,
@@ -19,7 +19,10 @@ import { updateEditorSettings, useEditorSettings } from "../shim/ui.js";
 import { GRAPH_FONT_SIZES, iconBtn, toolBtn as iconToolBtn, secondaryBtn, dangerSecondaryBtn, primaryBtn, accentFill, toggledOn } from "./util";
 import { byHead, PR_CHANGED, primaryRemote, type PrInfo, type PrState } from "./prs";
 import { usePrHost } from "./prhost";
-import { AvatarNode } from "./avatar";
+import { AvatarNode, useHoverCard } from "./avatar";
+import { NARROW_LANE, rowLayout, shortDate } from "./narrow";
+import { PeekCard } from "./PeekCard";
+import { OverflowBar, type BarItem } from "./OverflowBar";
 import { decodeText } from "../shim/ui.js";
 import { ErrorText, failedDialog } from "./ErrorText";
 import { groupRefs, isBranch, parseRef, type ParsedRef, type RefGroup } from "./refs";
@@ -170,7 +173,9 @@ function buildViewModels(commits: GraphCommit[]): RowVM[] {
  * `link` draws the line from the ref column's pill to this commit's node. `hover` is the ghost
  * label's line, shown only while the row is hovered, as the ghost label itself is.
  */
-function RowGraph({ root, vm, lanes, link, reach }: { root: string; vm: RowVM; lanes: number; link?: "on" | "faint" | "hover"; reach?: boolean }) {
+function RowGraph({ root, vm, lanes, link, reach, lane, card }: { root: string; vm: RowVM; lanes: number; link?: "on" | "faint" | "hover"; reach?: boolean; lane: number; card: boolean }) {
+  // The space between lanes: the module's W in the wide rows, closer in the narrow ones.
+  const W = lane;
   const { input, output, circle, circleColor } = vm;
   const paths: { d: string; color: string }[] = [];
   const line = (x: number, y1: number, y2: number, color: string) => paths.push({ d: `M ${x} ${y1} V ${y2}`, color });
@@ -225,7 +230,7 @@ function RowGraph({ root, vm, lanes, link, reach }: { root: string; vm: RowVM; l
         // A merge stays a plain dot, so the eye can tell where branches joined from who wrote what.
         : vm.commit.parents.length > 1
           ? <circle cx={W * (circle + 1)} cy={H / 2} r={3.5} fill={circleColor} stroke="var(--bg-card)" strokeWidth={1} />
-          : <AvatarNode root={root} x={W * (circle + 1)} y={H / 2} ring={circleColor} name={vm.commit.author} email={vm.commit.email} />}
+          : <AvatarNode root={root} x={W * (circle + 1)} y={H / 2} ring={circleColor} name={vm.commit.author} email={vm.commit.email} card={card} />}
     </svg>
   );
 }
@@ -1026,7 +1031,7 @@ export function GitGraph({ root, onOpenCommit, onConfirm, onRepoChanged, rel, fo
   // every scroll event (the window of rows follows scrollTop), and so does each keystroke in the
   // search box; neither changes the layout.
   const hasWork = changes.length > 0;
-  const { head, vms, maxLanes, inHead, onBranch } = useMemo(() => {
+  const { head, vms, inHead, onBranch } = useMemo(() => {
     // One file's history is drawn as a single line, each commit followed by the next older one that
     // touched the file. Its real parents mostly did not touch it, are not in the list, and left
     // every lane open — a staircase of lines running off the bottom, with the fading all wrong.
@@ -1038,7 +1043,6 @@ export function GitGraph({ root, onOpenCommit, onConfirm, onRepoChanged, rel, fo
       ? [{ hash: WORKTREE, parents: [head.hash], author: "", email: "", date: "", subject: "Uncommitted changes", body: "", refs: [] }, ...shown]
       : shown;
     const vms = buildViewModels(withWorktreeRows(withWork, homes)); // lanes computed from the FULL set
-    const maxLanes = vms.reduce((m, v) => Math.max(m, v.input.length, v.output.length), 1);
     // The branch each commit is on, for the ghost label: a branch's name runs down its first-parent
     // line until another branch claims it. The log is in topological order, so a commit's children
     // are always seen first, and the newest child to reach it wins — as in GitKraken.
@@ -1062,7 +1066,7 @@ export function GitGraph({ root, onOpenCommit, onConfirm, onRepoChanged, rel, fo
       onBranch.set(c.hash, name);
       if (c.parents[0] && !onBranch.has(c.parents[0])) onBranch.set(c.parents[0], name);
     }
-    return { head, vms, maxLanes, inHead, onBranch };
+    return { head, vms, inHead, onBranch };
   }, [commits, rel, hasWork, homes]);
   const listRef = useRef<HTMLDivElement>(null);
   // Font size, as a zoom on each row: the lanes, avatars, pills, dates and text are all drawn at
@@ -1099,7 +1103,8 @@ export function GitGraph({ root, onOpenCommit, onConfirm, onRepoChanged, rel, fo
     const el = listRef.current;
     if (!el) return;
     const ro = new ResizeObserver(([e]) => {
-      setListW(e.contentRect.width);
+      // Not while hidden behind a diff (width 0): the rows would come back wide for a frame.
+      if (e.contentRect.width) setListW(e.contentRect.width);
       setView((v) => ({ ...v, h: e.contentRect.height }));
     });
     ro.observe(el);
@@ -1107,9 +1112,33 @@ export function GitGraph({ root, onOpenCommit, onConfirm, onRepoChanged, rel, fo
   }, [loading, commits.length === 0]);
   // The message keeps 260px; the date, then the SHA, take what is left. No author column: the
   // node is the author's avatar, with the name on hover and in the Commit panel.
+  // The rendered window, with a screen's worth of rows either side so a fast scroll does not
+  // show blank space before React catches up. Before the first measurement: one screenful.
+  const first = Math.max(0, Math.floor(view.top / RH) - 20);
+  const last = Math.min(vms.length, Math.ceil((view.top + (view.h || 1000)) / RH) + 20);
+  // The lanes the rendered rows use, not the whole history's: one old fan of branches would
+  // otherwise push every message right, which a thin pane cannot spare. The messages move when
+  // a wider part of the graph scrolls into the window. Counted over at least 80 rows, so the
+  // list getting shorter (a commit's panel opening under it) cannot change the layout.
+  const maxLanes = vms.slice(first, Math.max(last, first + 80)).reduce((m, v) => Math.max(m, v.input.length, v.output.length), 1);
   const spare = listW ? (listW - refCol) / S - (8 + maxLanes * W + W + 8 + 260 + 8) : Infinity;
-  const showDate = spare >= 88;
-  const showSha = spare >= 88 + 72;
+  // A thin list (a pane down one side) drops the ref column: the first ref goes before the
+  // message as a tag, the lanes close up, and a short date ends the row (narrow.ts).
+  // Thinner still, the graph alone: the rest of the row shows in a card on hover (PeekCard).
+  // Decided once for the whole history, not per window: scrolling into a thinner stretch of the
+  // graph switched the rows between text and graph only. Capped, so one old fan of branches does
+  // not take the text from a whole thin pane; rows past it squeeze their message instead.
+  const layoutLanes = useMemo(() => Math.min(4, vms.reduce((m, v) => Math.max(m, v.input.length, v.output.length), 1)), [vms]);
+  const layout = rowLayout(listW, refCol, S, layoutLanes);
+  const narrow = layout !== "wide", graphOnly = layout === "graph";
+  // Graph only: the graph sits in the middle, sized by the lanes on screen so the line it centres
+  // is the one you see, and a branch tip's name gets the room on its right.
+  const onScreen = vms.slice(Math.floor(view.top / RH), Math.ceil((view.top + (view.h || 1000)) / RH));
+  const lanes = graphOnly ? onScreen.reduce((m, v) => Math.max(m, v.input.length, v.output.length), 1) : maxLanes;
+  const tipRoom = (listW / S - 16) / 2 - (lanes + 1) * NARROW_LANE / 2 - 6;
+  const peek = useHoverCard<RowVM>();
+  const showDate = !narrow && spare >= 88;
+  const showSha = !narrow && spare >= 88 + 72;
   const q = query.trim().toLowerCase();
   // Search marks the matches and dims the rest rather than removing rows: taking the rows out
   // took the lanes with them, and a match without its branch around it says little.
@@ -1199,11 +1228,42 @@ export function GitGraph({ root, onOpenCommit, onConfirm, onRepoChanged, rel, fo
     e.preventDefault();
     go(vms[to].commit);
   };
-  // The rendered window, with a screen's worth of rows either side so a fast scroll does not
-  // show blank space before React catches up. Before the first measurement: one screenful.
-  const first = Math.max(0, Math.floor(view.top / RH) - 20);
-  const last = Math.min(vms.length, Math.ceil((view.top + (view.h || 1000)) / RH) + 20);
   const dimmed = (c: GraphCommit) => q !== "" && !isMatch(c);
+
+  const start = rel ? (
+      // One file's history: say which, and the way back to the whole graph.
+      <span className="flex h-7 min-w-0 items-center gap-1.5 rounded-lg pl-2 pr-1 text-[12px] text-text-primary"
+        style={{ background: "var(--accent-soft)" }} title={rel}>
+        <History size={13} className="shrink-0" />
+        <span className="truncate">History: {rel}</span>
+        {onClearFile && (
+          <button onClick={onClearFile} title="Back to the whole graph" className={iconBtn}><X size={12} /></button>
+        )}
+      </span>
+    ) : toolbarStart;
+  // The toolbar in a thin pane (OverflowBar): the same actions as icons, in the order they are
+  // most wanted, and the ones that do not fit behind ⋯.
+  const spin = <Loader2 size={14} className="animate-spin" />;
+  const bar: BarItem[] = [
+    ...(!rel ? [
+      { label: "Pull", main: true, icon: ArrowDownToLine, face: net === "pull" ? spin : undefined, disabled: !!net, run: (r: DOMRect) => setPullMenu({ x: r.left, y: r.bottom + 4 }) },
+      { label: "Push", main: true, icon: ArrowUpFromLine, face: net === "push" ? spin : undefined, disabled: !!net, run: () => void push() },
+    ] : []),
+    { label: "Search", main: true, title: `Search (message, author, hash) — ${formatChord(chordFor("plugin:git:search"))}`, icon: Search,
+      style: searchOpen ? toggledOn : undefined, run: () => (searchOpen ? closeSearch() : openSearch()) },
+    { label: "Fetch and refresh", main: true, icon: RefreshCw, face: refreshing ? spin : undefined, disabled: refreshing, run: () => void refresh() },
+    ...(!rel ? [
+      { label: "Undo", title: undo ? `Undo ${undo.label} (Ctrl+Z)` : "Nothing to undo", icon: Undo2, disabled: !undo || !!net, run: () => void runUndo() },
+      { label: "New branch", icon: GitBranchPlus, run: newBranch },
+      { label: picked.length ? `Branches shown: ${picked.length}` : "Branches shown: all", icon: Filter, style: picked.length ? toggledOn : undefined,
+        run: (r: DOMRect) => setBranchMenu({ x: r.right, y: r.bottom + 4 }) },
+      ...(onShowPrs ? [{ label: prHost?.kind === "gitlab" ? "Merge requests" : "Pull requests", icon: GitPullRequest, run: onShowPrs }] : []),
+      { label: `Create a ${prNoun}`, icon: GitPullRequestCreate, disabled: !currentBranch(),
+        run: () => void gitHead(root).catch(() => null).then((h) => { const b = h?.branch || currentBranch(); if (b) setPrFor({ head: b }); }) },
+      { label: "Stash", icon: Archive, run: (r: DOMRect) => setStashMenu({ x: r.left, y: r.bottom + 4 }) },
+      { label: "Pop the latest stash", icon: ArchiveRestore, run: () => void act(() => gitStashPop(root), "Pop failed.") },
+    ] : []),
+  ];
 
   if (loading) return <div className="flex h-full items-center justify-center text-[12.5px] text-text-muted"><Loader2 size={15} className="mr-2 animate-spin" /> Loading the graph…</div>;
   if (!commits.length) return (
@@ -1220,19 +1280,10 @@ export function GitGraph({ root, onOpenCommit, onConfirm, onRepoChanged, rel, fo
       {/* The toolbar: GitKraken's actions in the middle, labelled; search, the branch filter and
           refresh at the right. The search box only appears when asked for — it is used now and
           then, and a permanent input took the width the actions need. */}
+      {narrow ? <OverflowBar start={start} items={bar} /> : (
       <div className="grid shrink-0 grid-cols-[1fr_auto_1fr] items-center gap-2 border-b border-subtle px-1.5 py-1">
         <div className="flex min-w-0 items-center">
-          {rel ? (
-            // One file's history: say which, and the way back to the whole graph.
-            <span className="flex h-7 min-w-0 items-center gap-1.5 rounded-lg pl-2 pr-1 text-[12px] text-text-primary"
-              style={{ background: "var(--accent-soft)" }} title={rel}>
-              <History size={13} className="shrink-0" />
-              <span className="truncate">History: {rel}</span>
-              {onClearFile && (
-                <button onClick={onClearFile} title="Back to the whole graph" className={iconBtn}><X size={12} /></button>
-              )}
-            </span>
-          ) : toolbarStart}
+          {start}
         </div>
         {/* Not for one file's history, which is a reading view. */}
         {!rel ? (
@@ -1283,7 +1334,7 @@ export function GitGraph({ root, onOpenCommit, onConfirm, onRepoChanged, rel, fo
             <RefreshCw size={14} className={refreshing ? "animate-spin" : undefined} />
           </button>
         </div>
-      </div>
+      </div>)}
       {searchOpen && (
         <div className="shrink-0 border-b border-subtle px-2 py-1.5">
         {/* The query, with its count and the way out inside the box. */}
@@ -1338,13 +1389,13 @@ export function GitGraph({ root, onOpenCommit, onConfirm, onRepoChanged, rel, fo
           content and would scroll out of view with the rows. Being a sibling also keeps it
           clear of the row click handler, so a drag never toggles a commit open. */}
       <div className="relative min-h-0 flex-1">
-        <div {...refHandle}
+        {!narrow && <div {...refHandle}
           title="Drag to resize the branch and tag column"
           className="absolute top-0 z-10 h-full w-1 cursor-col-resize transition-colors hover:bg-white/20"
           // Centred on the boundary: it sits in the gap-2 between the column and the graph,
           // so it never overlaps the first lane.
           style={{ left: 8 * S + refCol - 2 }}
-        />
+        />}
       {/* Focusable, so the row keys work once a row has been clicked. */}
       <div ref={listRef} tabIndex={0} onKeyDown={onListKey} onFocus={claimKeys} onBlur={() => releaseKeys.current?.()}
         onScroll={(e) => { const top = e.currentTarget.scrollTop; setView((v) => ({ ...v, top })); }}
@@ -1356,11 +1407,20 @@ export function GitGraph({ root, onOpenCommit, onConfirm, onRepoChanged, rel, fo
           const isWork = vm.commit.hash === WORKTREE, otherWork = isOtherWork(vm.commit.hash);
           const groups = groupRefs(vm.commit.refs, remoteNames);
           const ghostName = isWork ? undefined : onBranch.get(vm.commit.hash);
+          // The refs past the first, as a +N that opens their menu: in the ref column, or after the narrow row's tag.
+          const more = groups.length > 1 && (
+            <span title={groups.slice(1).map((g) => g.name).join(", ")}
+              onClick={(e) => { e.stopPropagation(); setMoreMenu({ x: e.clientX, y: e.clientY, groups: groups.slice(1) }); }}
+              className="flex h-[18px] shrink-0 cursor-pointer items-center rounded border border-subtle px-1 text-[10px] text-text-muted hover:text-text-primary">
+              +{groups.length - 1}
+            </span>
+          );
           return (
             <div key={vm.commit.hash} style={S === 1 ? undefined : { zoom: S }}>
-              <div onClick={() => select(vm.commit)} data-hash={vm.commit.hash}
+              <div onClick={() => { peek.leave(); select(vm.commit); }} data-hash={vm.commit.hash}
+                onPointerEnter={graphOnly ? (e) => peek.enter(e, vm) : undefined} onPointerLeave={graphOnly ? peek.leave : undefined}
                 onContextMenu={(e) => { e.preventDefault(); if (!isWork && !otherWork) setMenu({ x: e.clientX, y: e.clientY, commit: vm.commit }); }}
-                className={"group/row flex h-[28px] cursor-pointer items-center gap-2 px-2 transition-opacity "
+                className={"group/row flex h-[28px] cursor-pointer items-center gap-2 px-2 transition-opacity " + (graphOnly ? "justify-center " : "")
                   + (isOpen ? "" : "hover:bg-white/5 ") + (dimmed(vm.commit) ? "opacity-35" : "")}
                 // Selected: a band in the commit's lane colour, stronger behind the message. The
                 // commit you are on (HEAD) gets a fainter one and a lane-coloured edge, so the
@@ -1375,42 +1435,46 @@ export function GitGraph({ root, onOpenCommit, onConfirm, onRepoChanged, rel, fo
                 {/* title: at any finite width a long ref still clips, and right-aligned it is the
                     START of the name that goes. Hovering gives the full list for free. */}
                 {/* The ref column and the graph touch, so a pill's line runs straight into its node. */}
-                <div className="flex shrink-0 items-center">
-                  <div className="flex shrink-0 items-center justify-end gap-1 overflow-hidden" style={{ width: refCol / S }}>
+                <div className="relative flex shrink-0 items-center">
+                  {!narrow && <div className="flex shrink-0 items-center justify-end gap-1 overflow-hidden" style={{ width: refCol / S }}>
                     {groups.length > 0 && pill(groups[0], vm.circleColor)}
-                    {groups.length > 1 && (
-                      <span title={groups.slice(1).map((g) => g.name).join(", ")}
-                        onClick={(e) => { e.stopPropagation(); setMoreMenu({ x: e.clientX, y: e.clientY, groups: groups.slice(1) }); }}
-                        className="flex h-[18px] shrink-0 cursor-pointer items-center rounded border border-subtle px-1 text-[10px] text-text-muted hover:text-text-primary">
-                        +{groups.length - 1}
-                      </span>
-                    )}
+                    {more}
                     {!groups.length && ghostName && (
                       <span className={"min-w-0 " + (isOpen ? "flex" : "hidden group-hover/row:flex")}>
                         {pill({ name: ghostName, remotes: [], current: false }, vm.circleColor, true)}
                       </span>
                     )}
-                  </div>
-                  <RowGraph root={root} vm={vm} lanes={maxLanes}
-                    link={groups.length ? "on" : ghostName ? (isOpen ? "faint" : "hover") : undefined} reach={isOpen} />
+                  </div>}
+                  <RowGraph root={root} vm={vm} lanes={lanes} lane={narrow ? NARROW_LANE : W}
+                    link={narrow ? undefined : groups.length ? "on" : ghostName ? (isOpen ? "faint" : "hover") : undefined} reach={isOpen && !graphOnly} card={!graphOnly} />
+                  {graphOnly && groups.length > 0 && tipRoom >= 36 && (
+                    <span className="flex" style={{ position: "absolute", left: "100%", top: "50%", transform: "translateY(-50%)", marginLeft: 6, maxWidth: tipRoom }}>
+                      {pill(groups[0], vm.circleColor)}
+                    </span>
+                  )}
                 </div>
                 {/* The message, date and SHA share one box so the selection's tint runs to the row's
                     end. -ml-2 pl-2 / -mr-2 pr-2 when selected: it starts where the node's line
                     ends, across the gap, and reaches the edge past the row's padding. */}
+                {!graphOnly && (
                 <div className={"flex min-w-0 flex-1 items-center gap-2 self-stretch " + (isOpen ? "-mx-2 px-2" : "")}
                   style={isOpen ? { background: vm.circleColor + "40" } : undefined}>
                   <div className="flex min-w-0 flex-1 items-center gap-1.5">
+                    {narrow && groups.length > 0 && (
+                      <span className="flex min-w-0 shrink-0 items-center gap-1" style={{ maxWidth: "45%" }}>{pill(groups[0], vm.circleColor)}{more}</span>
+                    )}
                     {isWork
                       ? <span className="truncate italic text-text-secondary">Uncommitted changes · {changes.length} file{changes.length === 1 ? "" : "s"}</span>
                       : <span className={"truncate " + (otherWork ? "italic text-text-secondary" : isOpen || !head || inHead.has(vm.commit.hash) ? "text-text-primary" : "text-text-muted")}>{vm.commit.subject}</span>}
                   </div>
                   {showDate && <span className={"w-20 shrink-0 text-right text-[11px] " + (isOpen ? "text-text-primary" : "text-text-muted")}>{vm.commit.date}</span>}
+                  {layout === "narrow" && <span className={"shrink-0 text-[11px] " + (isOpen ? "text-text-primary" : "text-text-muted")}>{shortDate(vm.commit.date)}</span>}
                   {showSha && <span className={"w-16 shrink-0 text-right font-mono text-[11px] " + (isOpen ? "text-text-primary" : "text-text-muted")}>
                     {copied === vm.commit.hash
                       ? <span className="inline-flex items-center gap-1" style={{ color: "rgb(var(--tone-green-400))" }}><Check size={10} /> copied</span>
                       : isWork || otherWork ? "" : vm.commit.hash.slice(0, 7)}
                   </span>}
-                </div>
+                </div>)}
               </div>
             </div>
           );
@@ -1425,6 +1489,13 @@ export function GitGraph({ root, onOpenCommit, onConfirm, onRepoChanged, rel, fo
         )}
       </div>
       </div>
+      {graphOnly && peek.at?.value && (() => {
+        const { commit } = peek.at.value, isWork = commit.hash === WORKTREE;
+        const groups = groupRefs(commit.refs, remoteNames);
+        return <PeekCard at={peek.at} root={root} commit={commit} real={!isWork && !isOtherWork(commit.hash)}
+          subject={isWork ? `Uncommitted changes · ${changes.length} file${changes.length === 1 ? "" : "s"}` : commit.subject}
+          refs={groups.length > 0 && <div className="flex flex-wrap gap-1">{groups.map((g) => <span key={g.name} className="flex min-w-0">{pill(g, peek.at!.value!.circleColor)}</span>)}</div>} />;
+      })()}
       {menu && <ContextMenu x={menu.x} y={menu.y} items={menuItems(menu.commit)} onClose={() => setMenu(null)} />}
       {branchMenu && (
         <ContextMenu x={branchMenu.x} y={branchMenu.y} alignRight items={branchItems()} onClose={() => setBranchMenu(null)} />
