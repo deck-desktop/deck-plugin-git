@@ -20,7 +20,7 @@ import { GRAPH_FONT_SIZES, iconBtn, toolBtn as iconToolBtn, secondaryBtn, danger
 import { byHead, PR_CHANGED, primaryRemote, type PrInfo, type PrState } from "./prs";
 import { usePrHost } from "./prhost";
 import { AvatarNode, useHoverCard } from "./avatar";
-import { NARROW_LANE, rowLayout, shortDate } from "./narrow";
+import { NARROW_LANE, rowLayout, shortDate, when } from "./narrow";
 import { PeekCard } from "./PeekCard";
 import { OverflowBar, type BarItem } from "./OverflowBar";
 import { decodeText } from "../shim/ui.js";
@@ -670,6 +670,9 @@ export function GitGraph({ root, onOpenCommit, onConfirm, onRepoChanged, rel, fo
         label: `Create ${prNoun}…`, icon: GitPullRequest,
         onClick: () => setPrFor({ head: p.kind === "remote" ? p.label.slice(p.label.indexOf("/") + 1) : p.label }),
       });
+      // A remote branch's name without its remote, as it is checked out or typed in a PR.
+      rows.push({ label: "Copy branch name", icon: Copy,
+        onClick: () => copy(p.kind === "remote" ? p.label.slice(p.label.indexOf("/") + 1) : p.label, tipOf(p.label) ?? "") });
     }
 
     if (p.kind === "local") {
@@ -1139,6 +1142,8 @@ export function GitGraph({ root, onOpenCommit, onConfirm, onRepoChanged, rel, fo
   const peek = useHoverCard<RowVM>();
   const showDate = !narrow && spare >= 88;
   const showSha = !narrow && spare >= 88 + 72;
+  // The time beside the date once there is room for it too.
+  const showTime = showSha && spare >= 88 + 72 + 44;
   const q = query.trim().toLowerCase();
   // Search marks the matches and dims the rest rather than removing rows: taking the rows out
   // took the lanes with them, and a match without its branch around it says little.
@@ -1467,8 +1472,9 @@ export function GitGraph({ root, onOpenCommit, onConfirm, onRepoChanged, rel, fo
                       ? <span className="truncate italic text-text-secondary">Uncommitted changes · {changes.length} file{changes.length === 1 ? "" : "s"}</span>
                       : <span className={"truncate " + (otherWork ? "italic text-text-secondary" : isOpen || !head || inHead.has(vm.commit.hash) ? "text-text-primary" : "text-text-muted")}>{vm.commit.subject}</span>}
                   </div>
-                  {showDate && <span className={"w-20 shrink-0 text-right text-[11px] " + (isOpen ? "text-text-primary" : "text-text-muted")}>{vm.commit.date}</span>}
-                  {layout === "narrow" && <span className={"shrink-0 text-[11px] " + (isOpen ? "text-text-primary" : "text-text-muted")}>{shortDate(vm.commit.date)}</span>}
+                  {showDate && <span className={"w-20 shrink-0 text-right text-[11px] " + (isOpen ? "text-text-primary" : "text-text-muted")}>{when(vm.commit).date}</span>}
+                  {showTime && <span className={"w-9 shrink-0 text-right text-[11px] tabular-nums " + (isOpen ? "text-text-primary" : "text-text-muted")}>{when(vm.commit).time}</span>}
+                  {layout === "narrow" && <span className={"shrink-0 text-[11px] " + (isOpen ? "text-text-primary" : "text-text-muted")}>{shortDate(when(vm.commit).date)}</span>}
                   {showSha && <span className={"w-16 shrink-0 text-right font-mono text-[11px] " + (isOpen ? "text-text-primary" : "text-text-muted")}>
                     {copied === vm.commit.hash
                       ? <span className="inline-flex items-center gap-1" style={{ color: "rgb(var(--tone-green-400))" }}><Check size={10} /> copied</span>

@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 import { GitCompare } from "lucide-react";
 import { WORKTREE } from "./GitGraph";
 import { Avatar } from "./avatar";
+import { when } from "./narrow";
 import { ChevronRight, List, ListTree, X, History, FileSymlink, Loader2 } from "lucide-react";
 import { fsReveal, type CommitFile, type GraphCommit } from "../shim/bridge.js";
 import { ContextMenu, FileIcon, type MenuEntry } from "../shim/ui.js";
@@ -167,7 +168,7 @@ export function CommitPanel({ view, root, busy, treeView, onToggleTree, theme, o
           <div className="flex min-w-0 items-center gap-2">
             <Avatar root={root} name={view.meta.author} email={view.meta.email} className="size-6 shrink-0 rounded-full" />
             <span className="min-w-0 flex-1 truncate text-[12px] text-text-secondary" title={view.meta.email}>{view.meta.author}</span>
-            <span className="shrink-0 text-[11px] text-text-muted">{view.meta.date}</span>
+            <span className="shrink-0 text-[11px] text-text-muted">{[when(view.meta).date, when(view.meta).time].filter(Boolean).join(", ")}</span>
           </div>
           <div className="flex flex-wrap items-center gap-1.5 font-mono text-[11px]">
             <span className="rounded-md px-1.5 py-0.5 text-text-secondary" style={{ background: "var(--bg-elev)" }} title={view.hash}>{view.hash.slice(0, 7)}</span>

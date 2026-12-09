@@ -3,6 +3,7 @@
 import type { ReactNode } from "react";
 import { createPortal } from "../shim/react-dom.js";
 import { Avatar } from "./avatar";
+import { when } from "./narrow";
 import type { GraphCommit } from "../shim/bridge.js";
 
 export function PeekCard({ at, root, commit, subject, refs, real }: {
@@ -27,7 +28,7 @@ export function PeekCard({ at, root, commit, subject, refs, real }: {
         <div className="flex items-center gap-2">
           <Avatar root={root} name={commit.author} email={commit.email} className="size-6 shrink-0 rounded-full" />
           <span className="min-w-0 truncate text-[12.5px] text-text-primary">{commit.author}</span>
-          <span className="ml-auto shrink-0 text-[11px] text-text-muted">{commit.date}</span>
+          <span className="ml-auto shrink-0 text-[11px] text-text-muted">{[when(commit).date, when(commit).time].filter(Boolean).join(", ")}</span>
         </div>
       )}
       <div className="break-words text-[13px] font-medium leading-snug text-text-primary">{subject}</div>

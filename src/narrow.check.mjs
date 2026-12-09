@@ -33,6 +33,11 @@ assert.equal(o.shortDate("02 Dec 2026", 2026), "02 Dec");
 assert.equal(o.shortDate("17 Mar 2025", 2026), "Mar 2025");
 assert.equal(o.shortDate("", 2026), "");
 
+// An older Deck sends no time: git's date, no time of day.
+assert.deepEqual(o.when({ date: "02 Dec 2026" }), { date: "02 Dec 2026", time: "" });
+const t = new Date(2026, 11, 2, 9, 5).getTime() / 1000; // local 09:05
+assert.deepEqual(o.when({ date: "x", time: t }), { date: "02 Dec 2026", time: "09:05" });
+
 const tree = [
   { kind: "dir", children: [{ kind: "file", row: "a/x" }, { kind: "dir", children: [{ kind: "file", row: "a/b/y" }] }] },
   { kind: "file", row: "z" },
