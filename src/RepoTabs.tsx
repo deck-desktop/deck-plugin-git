@@ -108,7 +108,13 @@ function useDirty(repos: string[]): ReadonlySet<string> {
       if (stopped || document.hidden) return;
       const out = await Promise.all(repos.map((r) =>
         // --no-optional-locks: a read never takes .git/index.lock from an agent's git (see watch.ts).
-        gitRun(r, ["--no-optional-locks", "status", "--porcelain"]).then((s) => s.trim() !== "", () => false)));
+        gitRun(r, ["--no-optional-locks", "status", "--porcelain"]).then(async (s) => {
+          const rows = s.split("\n").filter(Boolean);
+          // A file rewritten with other line endings shows as " M" with nothing in its diff
+          // (core.autocrlf): it is a change only when `git diff` names it.
+          if (rows.length && rows.every((l) => l.startsWith(" M"))) return (await gitRun(r, ["--no-optional-locks", "diff", "--name-only"])).trim() !== "";
+          return rows.length > 0;
+        }, () => false)));
       if (stopped) return;
       const next = new Set(repos.filter((_, i) => out[i]));
       setDirty((prev) => (prev.size === next.size && [...next].every((r) => prev.has(r)) ? prev : next));
@@ -151,6 +157,8 @@ export function RepoTabs({ repos, hidden, repo, onPick, onReorder, onHide, onSho
 }) {
   const dirty = useDirty(repos);
   const [menu, setMenu] = useState<{ x: number; y: number } | null>(null);
+  // The closed ones are checked only while the + menu shows them.
+  const hiddenDirty = useDirty(menu ? hidden : []);
   const closable = repos.length > 1;
   // Each as wide as a workspace tab: Settings' tab width, clamped as the title bar clamps it.
   // ponytail: the full width only, and the row scrolls; the title bar's "Fit tabs to the bar" is not followed.
@@ -208,7 +216,7 @@ export function RepoTabs({ repos, hidden, repo, onPick, onReorder, onHide, onSho
       </button>
       {menu && <ContextMenu x={menu.x} y={menu.y} onClose={() => setMenu(null)}
         items={hidden.length
-          ? hidden.map((r, i) => ({ label: said(repos.length + i), onClick: () => { onShow(r); onPick(r); } }))
+          ? hidden.map((r, i) => ({ label: said(repos.length + i), dot: hiddenDirty.has(r) ? "warn" as const : undefined, onClick: () => { onShow(r); onPick(r); } }))
           : [{ label: "Every repository has a tab", disabled: true, onClick: () => {} }]} />}
     </div>
   );

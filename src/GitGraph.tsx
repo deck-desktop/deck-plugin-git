@@ -1142,7 +1142,7 @@ export function GitGraph({ root, onOpenCommit, onConfirm, onRepoChanged, rel, fo
   const peek = useHoverCard<RowVM>();
   const showDate = !narrow && spare >= 88;
   const showSha = !narrow && spare >= 88 + 72;
-  // The time beside the date once there is room for it too.
+  // The time after the date, in its column, once there is room for it too.
   const showTime = showSha && spare >= 88 + 72 + 44;
   const q = query.trim().toLowerCase();
   // Search marks the matches and dims the rest rather than removing rows: taking the rows out
@@ -1472,8 +1472,7 @@ export function GitGraph({ root, onOpenCommit, onConfirm, onRepoChanged, rel, fo
                       ? <span className="truncate italic text-text-secondary">Uncommitted changes · {changes.length} file{changes.length === 1 ? "" : "s"}</span>
                       : <span className={"truncate " + (otherWork ? "italic text-text-secondary" : isOpen || !head || inHead.has(vm.commit.hash) ? "text-text-primary" : "text-text-muted")}>{vm.commit.subject}</span>}
                   </div>
-                  {showDate && <span className={"w-20 shrink-0 text-right text-[11px] " + (isOpen ? "text-text-primary" : "text-text-muted")}>{when(vm.commit).date}</span>}
-                  {showTime && <span className={"w-9 shrink-0 text-right text-[11px] tabular-nums " + (isOpen ? "text-text-primary" : "text-text-muted")}>{when(vm.commit).time}</span>}
+                  {showDate && <span className={(showTime ? "w-28" : "w-20") + " shrink-0 whitespace-nowrap text-right text-[11px] tabular-nums " + (isOpen ? "text-text-primary" : "text-text-muted")}>{showTime ? `${when(vm.commit).date} ${when(vm.commit).time}`.trim() : when(vm.commit).date}</span>}
                   {layout === "narrow" && <span className={"shrink-0 text-[11px] " + (isOpen ? "text-text-primary" : "text-text-muted")}>{shortDate(when(vm.commit).date)}</span>}
                   {showSha && <span className={"w-16 shrink-0 text-right font-mono text-[11px] " + (isOpen ? "text-text-primary" : "text-text-muted")}>
                     {copied === vm.commit.hash
