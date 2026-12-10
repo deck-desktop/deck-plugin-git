@@ -13,6 +13,8 @@ import type { PrThread, PrDetail } from "../prs";
 import type { PrHost } from "../prhost";
 import { ErrorText } from "../ErrorText";
 import { ago, failWith, smallBtn, smallPrimary } from "./common";
+import { prKey } from "./cache";
+import { useKept } from "./kept";
 
 
 /**
@@ -36,7 +38,11 @@ export function PrFiles({ root, host, remote, d, theme, onConfirm }: { root: str
   const [files, setFiles] = useState<CommitFile[] | null>(null);
   const [from, setFrom] = useState("");
   const [error, setError] = useState("");
-  const [pick, setPick] = useState<CommitFile | null>(null);
+  // The file open, and below the drafts, kept per PR (and per file) across mounts.
+  const at = prKey(root, d.number);
+  const [pickRel, setPickRel] = useKept<string | null>(`${at} file`, null);
+  const pick = files?.find((f) => f.rel === pickRel) ?? null;
+  const setPick = (f: CommitFile) => setPickRel(f.rel);
   const [sides, setSides] = useState<{ base: string; mod: string; media?: { old: Uint8Array; nu: Uint8Array } } | null>(null);
 
   useEffect(() => {
@@ -50,7 +56,7 @@ export function PrFiles({ root, host, remote, d, theme, onConfirm }: { root: str
       // The host says files changed and git found none here: the commits are not local (offline,
       // or the fetch was refused). Saying "no changed files" would be wrong.
       if (!list.length && d.changedFiles > 0) setError(`${host.name} lists ${d.changedFiles} changed file${d.changedFiles === 1 ? "" : "s"}, but the ${host.noun}'s commits could not be fetched here. Check the connection or the remote's credentials, then refresh.`);
-      setFrom(base); setFiles(list); setPick(list[0] ?? null);
+      setFrom(base); setFiles(list); setPickRel((cur) => (list.some((f) => f.rel === cur) ? cur : list[0]?.rel ?? null));
     })();
     return () => { alive = false; };
   }, [root, host, remote, d.number, d.base, d.baseOid, d.headOid]);
@@ -77,14 +83,13 @@ export function PrFiles({ root, host, remote, d, theme, onConfirm }: { root: str
   // ---- Line comments: the PR's review threads, a new one being written, and replies.
   const [threads, setThreads] = useState<PrThread[]>([]);
   const [showComments, setShowComments] = useState(true);
-  const [compose, setCompose] = useState<{ line: number; side: DiffSide; other: number | null } | null>(null);
-  const [draft, setDraft] = useState("");
-  const [replies, setReplies] = useState<Record<string, string>>({});
+  const [compose, setCompose] = useKept<{ line: number; side: DiffSide; other: number | null } | null>(`${at} compose ${pickRel}`, null);
+  const [draft, setDraft] = useKept(`${at} draft ${pickRel}`, "");
+  const [replies, setReplies] = useKept<Record<string, string>>(`${at} replies`, {});
   const [reveal, setReveal] = useState<{ line: number; side: DiffSide; n: number } | undefined>();
   const [sending, setSending] = useState(false);
   const loadThreads = () => host.threads(d).then(setThreads).catch((e) => { console.warn("[git] review threads load failed", e); setThreads([]); });
   useEffect(() => { void loadThreads(); }, [host, d.number, d.headOid]); // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => { setCompose(null); setDraft(""); }, [pick?.rel]);
   /** A thread action, then the threads re-read. False when it failed (the dialog says why). */
   const act = async (label: string, fn: () => Promise<unknown>) => {
     setSending(true);
@@ -117,7 +122,7 @@ export function PrFiles({ root, host, remote, d, theme, onConfirm }: { root: str
           className={field + " block resize-y px-2.5 py-1.5 leading-5"} />
         <div className="mt-1.5 flex gap-1.5">
           <button disabled={sending || !(replies[t.id] ?? "").trim()}
-            onClick={() => void act("Reply failed", () => host.reply(d, t.id, replies[t.id].trim())).then((ok) => { if (ok) setReplies({ ...replies, [t.id]: "" }); })}
+            onClick={() => void act("Reply failed", () => host.reply(d, t.id, replies[t.id].trim())).then((ok) => { if (ok) setReplies((cur) => ({ ...cur, [t.id]: "" })); })}
             className={smallBtn}>Reply</button>
           <button disabled={sending} onClick={() => void act(t.resolved ? "Unresolve failed" : "Resolve failed", () => host.resolve(d, t.id, !t.resolved))}
             className={smallBtn}>

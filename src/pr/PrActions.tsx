@@ -9,11 +9,14 @@ import { field, secondaryBtn, dangerSecondaryBtn, primaryBtn, accentFill, toggle
 import { mergeBlocker, type PrDetail } from "../prs";
 import type { PrHost, Verdict, MergeMethod } from "../prhost";
 import { TONE } from "./common";
+import { useKept } from "./kept";
 import type { Primary } from "./status";
 
 type Box = null | "review" | "merge" | "close";
 
-export function PrActions({ d, host, primary, verdicts, busy, run }: {
+export function PrActions({ at, d, host, primary, verdicts, busy, run }: {
+  /** Where its open box and text are kept across mounts (prKey). */
+  at: string;
   d: PrDetail; host: PrHost; primary: Primary;
   verdicts: { v: Verdict; label: string; why?: string }[];
   busy: string;
@@ -22,12 +25,12 @@ export function PrActions({ d, host, primary, verdicts, busy, run }: {
 }) {
   const n = d.number;
   const open = d.state === "OPEN";
-  const [box, setBox] = useState<Box>(null);
+  const [box, setBox] = useKept<Box>(`${at} box`, null);
   const [menu, setMenu] = useState<{ x: number; y: number } | null>(null);
-  const [text, setText] = useState("");
+  const [text, setText] = useKept(`${at} text`, "");
   const offered = verdicts.filter((x) => !x.why);
   const refused = verdicts.find((x) => x.why)?.why;
-  const [verdict, setVerdict] = useState<Verdict | null>(null);
+  const [verdict, setVerdict] = useKept<Verdict | null>(`${at} verdict`, null);
   const chosen = verdict && offered.some((x) => x.v === verdict) ? verdict : offered[0]?.v ?? "comment";
   const [method, setMethod] = useState<MergeMethod>("merge");
   const [deleteBranch, setDeleteBranch] = useState(true);

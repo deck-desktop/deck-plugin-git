@@ -240,7 +240,7 @@ function RowGraph({ root, vm, lanes, link, reach, lane, card }: { root: string; 
 // tab). Keyed by workspace root so switching workspaces starts fresh.
 // `expanded` is the selected row: a commit's details and files show in the editor's sidebar,
 // not under the row.
-interface GraphState { commits: GraphCommit[]; expanded: string | null; query: string; picked: string[] }
+interface GraphState { commits: GraphCommit[]; expanded: string | null; query: string; picked: string[]; top?: number }
 const graphStore = new Map<string, GraphState>();
 
 export function GitGraph({ root, onOpenCommit, onConfirm, onRepoChanged, rel, focusHash, toolbarStart, onShowPrs, onClearFile }: {
@@ -1101,7 +1101,8 @@ export function GitGraph({ root, onOpenCommit, onConfirm, onRepoChanged, rel, fo
   const [listW, setListW] = useState(0);
   // Only the rows on screen are rendered: 2000 rows, each with an SVG, made a large repo slow to
   // open and to scroll. Rows are a fixed H tall, so the window is plain arithmetic.
-  const [view, setView] = useState({ top: 0, h: 0 });
+  const [view, setView] = useState({ top: saved?.top ?? 0, h: 0 });
+  const restoreTop = useRef(saved?.top ?? 0); // put back once the list has a height (it may mount hidden behind a PR)
   useEffect(() => {
     const el = listRef.current;
     if (!el) return;
@@ -1109,6 +1110,7 @@ export function GitGraph({ root, onOpenCommit, onConfirm, onRepoChanged, rel, fo
       // Not while hidden behind a diff (width 0): the rows would come back wide for a frame.
       if (e.contentRect.width) setListW(e.contentRect.width);
       setView((v) => ({ ...v, h: e.contentRect.height }));
+      if (e.contentRect.height && restoreTop.current) { el.scrollTop = restoreTop.current; restoreTop.current = 0; }
     });
     ro.observe(el);
     return () => ro.disconnect();
@@ -1403,7 +1405,7 @@ export function GitGraph({ root, onOpenCommit, onConfirm, onRepoChanged, rel, fo
         />}
       {/* Focusable, so the row keys work once a row has been clicked. */}
       <div ref={listRef} tabIndex={0} onKeyDown={onListKey} onFocus={claimKeys} onBlur={() => releaseKeys.current?.()}
-        onScroll={(e) => { const top = e.currentTarget.scrollTop; setView((v) => ({ ...v, top })); }}
+        onScroll={(e) => { const top = e.currentTarget.scrollTop; setView((v) => ({ ...v, top })); persist({ top }); }}
         className="scroll-thin h-full overflow-auto text-[13px] outline-none">
         {/* Spacers stand in for the rows above and below the window, so the scrollbar is true. */}
         <div style={{ height: first * RH }} />

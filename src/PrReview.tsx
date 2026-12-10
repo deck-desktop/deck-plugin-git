@@ -25,6 +25,7 @@ import { PrSide } from "./pr/PrSide";
 import { PrCommits } from "./pr/PrCommits";
 import { primaryAction } from "./pr/status";
 import { detailCache, verdictCache, prKey, type Verdicts } from "./pr/cache";
+import { useKept } from "./pr/kept";
 
 export { PrList } from "./pr/PrList";
 
@@ -40,10 +41,10 @@ export function PrView({ root, remote, number, theme, onConfirm, onOpenCommit }:
   const fail = failWith(onConfirm, root);
   const host = usePrHost(root);
   const [d, setD] = useState<PrDetail | null>(() => detailCache.get(prKey(root, number)) ?? null);
-  const [tab, setTab] = useState<Tab>("overview");
+  const [tab, setTab] = useKept<Tab>(`${prKey(root, number)} tab`, "overview");
   const [busy, setBusy] = useState("");
   const [loading, setLoading] = useState(false);
-  const [comment, setComment] = useState("");
+  const [comment, setComment] = useKept(`${prKey(root, number)} comment`, "");
 
   const load = () => {
     if (!host) return;
@@ -53,7 +54,7 @@ export function PrView({ root, remote, number, theme, onConfirm, onOpenCommit }:
       .catch((e) => fail(`Could not load ${host.sign}${number}`, e))
       .finally(() => setLoading(false));
   };
-  useEffect(() => { setD(detailCache.get(prKey(root, number)) ?? null); setTab("overview"); load(); }, [host, number]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { setD(detailCache.get(prKey(root, number)) ?? null); load(); }, [host, number]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // What a review can say here: GitHub's three, or GitLab's approve-or-revoke and comment; one the
   // host will refuse (your own pull request, say) comes with why. Null until asked: the header
@@ -110,7 +111,7 @@ export function PrView({ root, remote, number, theme, onConfirm, onOpenCommit }:
               <button onClick={load} title={loading ? "Refreshing…" : "Refresh"} className={toolBtn}><RefreshCw size={13} className={loading ? "animate-spin" : undefined} /></button>
             </div>
           </div>
-          <PrActions key={d.number} d={d} host={host} primary={primaryAction(d, canApprove)} verdicts={verdicts ?? []} busy={busy} run={run} />
+          <PrActions key={d.number} at={prKey(root, d.number)} d={d} host={host} primary={primaryAction(d, canApprove)} verdicts={verdicts ?? []} busy={busy} run={run} />
         </div>
 
         {/* Out to the panel's edges, so the tabs' line runs across it. */}

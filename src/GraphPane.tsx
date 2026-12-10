@@ -49,7 +49,8 @@ interface CommitView { hash: string; files: CommitFile[]; log: GraphCommit[]; me
 
 // Per pane (per folder in a Deck too old to say which pane), kept across mounts: a pane unmounts on every tab or workspace switch, and coming
 // back to find the diffs you had open gone is losing your place. View state, so not on disk.
-const kept = new Map<string, { diff: Diff | null; commit: CommitView | null; repo: string; file: string | null }>();
+const kept = new Map<string, { diff: Diff | null; commit: CommitView | null; repo: string; file: string | null;
+  prsOpen: boolean; pr: number | null; prTitle: string; treeView: boolean; sideW: number }>();
 
 /** The way back from a diff or a pull request to the graph: a labelled toolbar button. */
 const backBtn = "flex h-7 shrink-0 items-center gap-1.5 rounded-lg px-2 text-[12px] text-text-secondary transition-colors hover:bg-white/5 hover:text-text-primary";
@@ -62,9 +63,9 @@ export default function GraphPane({ cwd, paneId }: { cwd: string; paneId?: strin
   const [commit, setCommit] = useState<CommitView | null>(k?.commit ?? null);
   // The pull-request list in the side panel (in place of the commit), and the one being reviewed
   // in the main area (in place of the graph).
-  const [prsOpen, setPrsOpen] = useState(false);
-  const [prTitle, setPrTitle] = useState("");
-  const [pr, setPr] = useState<number | null>(null);
+  const [prsOpen, setPrsOpen] = useState(k?.prsOpen ?? false);
+  const [prTitle, setPrTitle] = useState(k?.prTitle ?? "");
+  const [pr, setPr] = useState<number | null>(k?.pr ?? null);
   // One file's history: the graph filtered to it (repo-relative path), or null for the whole graph.
   const [file, setFile] = useState<string | null>(k?.file ?? null);
   const showFile = (rel: string) => { setFile(rel); setDiff(null); setPr(null); };
@@ -104,13 +105,13 @@ export default function GraphPane({ cwd, paneId }: { cwd: string; paneId?: strin
     const id = setInterval(() => { if (!document.hidden) setWorkTick((n) => n + 1); }, 5000);
     return () => clearInterval(id);
   }, [workRoot, repo]);
-  const [treeView, setTreeView] = useState(true);
+  const [treeView, setTreeView] = useState(k?.treeView ?? true);
   // The graph asks before a reset or a branch delete, and refuses the action with no one to ask
   // through — in the editor that is the editor's dialog, here it is this one.
   const [confirm, setConfirm] = useState<ConfirmState | null>(null);
   // A fix pressed in an error (ErrorText) runs in a terminal tab or a card: the error goes.
   useEffect(() => { const close = () => setConfirm(null); window.addEventListener(FIX_STARTED, close); return () => window.removeEventListener(FIX_STARTED, close); }, []);
-  const [sideW, sideDrag] = useResize({ initial: 300, min: 160, max: 520, direction: "horizontal", invert: true });
+  const [sideW, sideDrag] = useResize({ initial: k?.sideW ?? 300, min: 160, max: 520, direction: "horizontal", invert: true });
   // A thin pane has no room for the side panel: it opens over the whole window instead (CommitModal).
   // Decided by the pane's width, never the graph's, which the panel's own move would change back.
   const paneRef = useRef<HTMLDivElement>(null);
@@ -124,7 +125,7 @@ export default function GraphPane({ cwd, paneId }: { cwd: string; paneId?: strin
   }, [sideW]);
   // Closing the panel in its dialog closes the diff in it too; beside the graph, the diff stays.
   const closeCommit = () => { setCommit(null); setPrsOpen(false); if (stack) setDiff(null); };
-  useEffect(() => { kept.set(place, { diff, commit, repo, file }); }, [place, diff, commit, repo, file]);
+  useEffect(() => { kept.set(place, { diff, commit, repo, file, prsOpen, pr, prTitle, treeView, sideW }); }, [place, diff, commit, repo, file, prsOpen, pr, prTitle, treeView, sideW]);
   // A commit Deck asked for (the Editor's blame hash): open its repo, unfiltered, with the commit
   // expanded in the graph and its files in the side panel.
   const [focusHash, setFocusHash] = useState<string | undefined>(undefined);

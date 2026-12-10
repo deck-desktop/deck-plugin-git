@@ -14,6 +14,7 @@ import { STATE_COLOR, TONE, ago } from "./common";
 import { groupRows, rowStatus } from "./status";
 import { listCache, type Lists } from "./cache";
 import { Person, pictureOf } from "./Person";
+import { useKept } from "./kept";
 
 export function PrList({ root, selected, onOpen, onClose }: {
   root: string; selected: number | null;
@@ -25,7 +26,7 @@ export function PrList({ root, selected, onOpen, onClose }: {
   const [lists, setLists] = useState<Lists | null>(() => listCache.get(root) ?? null);
   const [fetching, setFetching] = useState(false);
   const [error, setError] = useState("");
-  const [query, setQuery] = useState("");
+  const [query, setQuery] = useKept(`${root} pr-query`, "");
   const [botsOpen, setBotsOpen] = useState(false);
   const [menu, setMenu] = useState<{ x: number; y: number; items: MenuEntry[] } | null>(null);
   const [busy, setBusy] = useState("");
