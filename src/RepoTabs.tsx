@@ -16,6 +16,10 @@ export const settings = [{
   in: "git", key: "repoPicker", title: "Repositories in one folder",
   desc: "When a workspace's folder holds several repositories: a tab for each above the graph, or a dropdown in its toolbar.",
   choices: [["tabs", "Tabs"], ["menu", "Dropdown"]], default: "tabs",
+}, {
+  in: "git", key: "fetchOnOpen", title: "Fetch on opening the graph",
+  desc: "Opening the graph fetches from the remote first, so commits pushed elsewhere show without pressing Refresh.",
+  choices: [["0", "Every time"], ["60", "At most once a minute"], ["300", "Every 5 minutes"], ["900", "Every 15 minutes"], ["off", "Never"]], default: "60",
 }];
 
 /** Whether the repositories show as tabs: the setting, kept current. */

@@ -22,6 +22,7 @@ import { usePrHost } from "./prhost";
 import { AvatarNode, useHoverCard } from "./avatar";
 import { NARROW_LANE, rowLayout, shortDate, when } from "./narrow";
 import { PeekCard } from "./PeekCard";
+import { fetchOnOpenDue } from "./fetchopen";
 import { OverflowBar, type BarItem } from "./OverflowBar";
 import { decodeText } from "../shim/ui.js";
 import { ErrorText, failedDialog } from "./ErrorText";
@@ -60,8 +61,6 @@ function setOnScreen(open: () => void, shown: boolean) {
 const W = 16, H = 28, R = 5;
 /** Commits per page — must match `-n` in log_graph_sync (fsedit.rs). */
 const PAGE = 2000;
-/** When each repo was last fetched on opening the graph (the effect by `refresh`). */
-const lastFetch = new Map<string, number>();
 // Width of the ref column left of the graph. Fixed, so the graph and every subject start at the
 // same x on every row; a commit with more tags than fit scrolls them rather than widening.
 // Width of the ref column left of the graph, dragged by the divider between them. Per machine
@@ -397,13 +396,14 @@ export function GitGraph({ root, onOpenCommit, onConfirm, onRepoChanged, rel, fo
   //
   // The local reload runs even when the fetch fails: being offline, or on a repo with no remote,
   // is not a reason to refuse to redraw what is already here.
-  // Opening the graph fetches too, quietly (no dialog if it fails), at most once a minute per repo:
-  // the Refresh press that came first every time.
+  // Opening the graph fetches too, quietly (no dialog if it fails), as often as Settings › Git says
+  // (fetchopen.ts): the Refresh press that came first every time.
   useEffect(() => {
-    if (Date.now() - (lastFetch.get(root) ?? 0) < 60_000) return;
-    lastFetch.set(root, Date.now());
-    setRefreshing(true);
-    void gitFetch(root).then(() => reloadRef.current(), (e) => console.warn("[git] fetch on open failed", e)).finally(() => setRefreshing(false));
+    void fetchOnOpenDue(root).then((due) => {
+      if (!due) return;
+      setRefreshing(true);
+      return gitFetch(root).then(() => reloadRef.current(), (e) => console.warn("[git] fetch on open failed", e)).finally(() => setRefreshing(false));
+    });
   }, [root]);
   const refresh = async () => {
     setRefreshing(true);
