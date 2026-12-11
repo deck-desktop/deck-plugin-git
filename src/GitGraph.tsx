@@ -1019,7 +1019,7 @@ export function GitGraph({ root, onOpenCommit, onConfirm, onRepoChanged, rel, fo
   const toolBtn = (label: string, icon: React.ReactNode, onClick: (e: React.MouseEvent<HTMLButtonElement>) => void,
     o: { disabled?: boolean; title?: string } = {}) => (
     <button title={o.title ?? label} disabled={o.disabled} onClick={onClick}
-      className="flex h-7 shrink-0 items-center gap-1.5 rounded-lg px-2 text-[12px] text-text-secondary transition-colors hover:bg-white/5 hover:text-text-primary disabled:opacity-40 disabled:hover:bg-transparent">
+      className="flex h-7 shrink-0 items-center gap-1.5 rounded-[8px] px-2 text-[12px] text-text-secondary transition-colors hover:bg-white/5 hover:text-text-primary disabled:opacity-40 disabled:hover:bg-transparent">
       {icon}{(!listW || listW >= 480) && <span>{label}</span>}
     </button>
   );
@@ -1249,7 +1249,7 @@ export function GitGraph({ root, onOpenCommit, onConfirm, onRepoChanged, rel, fo
 
   const start = rel ? (
       // One file's history: say which, and the way back to the whole graph.
-      <span className="flex h-7 min-w-0 items-center gap-1.5 rounded-lg pl-2 pr-1 text-[12px] text-text-primary"
+      <span className="flex h-7 min-w-0 items-center gap-1.5 rounded-[8px] pl-2 pr-1 text-[12px] text-text-primary"
         style={{ background: "var(--accent-soft)" }} title={rel}>
         <History size={13} className="shrink-0" />
         <span className="truncate">History: {rel}</span>
@@ -1340,7 +1340,7 @@ export function GitGraph({ root, onOpenCommit, onConfirm, onRepoChanged, rel, fo
             <button
               onClick={(e) => { const r = e.currentTarget.getBoundingClientRect(); setBranchMenu({ x: r.right, y: r.bottom + 4 }); }}
               title={picked.length ? `Showing ${picked.length} ref${picked.length === 1 ? "" : "s"}` : "All branches"}
-              className={"flex h-7 min-w-7 shrink-0 items-center justify-center gap-1 rounded-lg px-1.5 text-[11px] transition-colors "
+              className={"flex h-7 min-w-7 shrink-0 items-center justify-center gap-1 rounded-[8px] px-1.5 text-[11px] transition-colors "
                 + (picked.length ? "text-text-primary" : "text-text-muted hover:bg-white/5 hover:text-text-primary")}
               style={picked.length ? toggledOn : undefined}>
               <Filter size={13} />
@@ -1355,7 +1355,7 @@ export function GitGraph({ root, onOpenCommit, onConfirm, onRepoChanged, rel, fo
       {searchOpen && (
         <div className="shrink-0 border-b border-subtle px-2 py-1.5">
         {/* The query, with its count and the way out inside the box. */}
-        <div className="flex h-8 items-center gap-1.5 rounded-lg border border-subtle pl-2.5 pr-1 transition-colors focus-within:border-[var(--accent)]"
+        <div className="flex h-8 items-center gap-1.5 rounded-[8px] border border-subtle pl-2.5 pr-1 transition-colors focus-within:border-[var(--accent)]"
           style={{ background: "var(--bg-elev)" }}>
           <Search size={13} className="shrink-0 text-text-muted" />
           <input ref={searchInput} autoFocus value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search message, author, or hash"

@@ -97,7 +97,7 @@ export function ConflictView({ root, row, onConfirm, onResolved }: {
             : "Every conflict here is resolved. Mark it resolved to stage it."}
         </span>
         <button onClick={() => { setSplit(!split); saveSplit(!split); }} title={split ? "Show the file only" : "Show both sides' files above it"}
-          className="flex h-7 shrink-0 items-center gap-1.5 rounded-lg px-2 text-text-secondary transition-colors hover:bg-white/5 hover:text-text-primary">
+          className="flex h-7 shrink-0 items-center gap-1.5 rounded-[8px] px-2 text-text-secondary transition-colors hover:bg-white/5 hover:text-text-primary">
           {split ? <><Rows2 size={13} /> Inline</> : <><Columns2 size={13} /> Side by side</>}
         </button>
         <button onClick={() => whole("ours")} className={secondaryBtn}>Take all current</button>

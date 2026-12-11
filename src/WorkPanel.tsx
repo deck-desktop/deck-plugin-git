@@ -375,7 +375,7 @@ export function WorkPanel({ root, polled, theme, treeView, onToggleTree, onOpenF
           Amend the previous commit
         </label>
         {/* A split button: commit, or the arrow for commit-then-push / -sync. */}
-        <div className="flex h-8 overflow-hidden rounded-lg text-[12.5px] font-medium text-white" style={accentFill}>
+        <div className="flex h-8 overflow-hidden rounded-[8px] text-[12.5px] font-medium text-white" style={accentFill}>
           <button onClick={() => void commit()} disabled={!canCommit}
             className="flex min-w-0 flex-1 items-center justify-center gap-1.5 hover:brightness-110 disabled:opacity-50">
             {busy === "commit" ? <Loader2 size={14} className="animate-spin" /> : <Check size={14} />}

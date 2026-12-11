@@ -53,7 +53,7 @@ const kept = new Map<string, { diff: Diff | null; commit: CommitView | null; rep
   prsOpen: boolean; pr: number | null; prTitle: string; treeView: boolean; sideW: number }>();
 
 /** The way back from a diff or a pull request to the graph: a labelled toolbar button. */
-const backBtn = "flex h-7 shrink-0 items-center gap-1.5 rounded-lg px-2 text-[12px] text-text-secondary transition-colors hover:bg-white/5 hover:text-text-primary";
+const backBtn = "flex h-7 shrink-0 items-center gap-1.5 rounded-[8px] px-2 text-[12px] text-text-secondary transition-colors hover:bg-white/5 hover:text-text-primary";
 
 export default function GraphPane({ cwd, paneId }: { cwd: string; paneId?: string }) {
   // Two Git panes in one workspace share a folder, so each keeps its place by its pane.

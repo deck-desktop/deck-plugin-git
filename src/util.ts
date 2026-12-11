@@ -15,7 +15,7 @@ export const dangerBtn = "grid size-5 place-items-center rounded text-text-muted
 /** A toolbar's icon button. */
 export const toolBtn = "grid size-7 shrink-0 place-items-center rounded-lg text-text-muted transition-colors hover:bg-white/5 hover:text-text-primary disabled:opacity-40";
 /** A text box on the elevated surface, lit in the accent while typing in it. */
-export const field = "w-full rounded-lg border border-subtle bg-elev text-[12.5px] text-text-primary outline-none transition-colors placeholder:text-text-muted focus:border-[var(--accent)]";
+export const field = "w-full rounded-[8px] border border-subtle bg-elev text-[12.5px] text-text-primary outline-none transition-colors placeholder:text-text-muted focus:border-[var(--accent)]";
 /** A secondary button: everything beside the one primary action. */
 export const secondaryBtn = "flex h-8 shrink-0 items-center justify-center gap-1.5 rounded-lg border border-subtle bg-elev px-3 text-[12px] text-text-secondary transition-colors hover:border-strong hover:text-text-primary disabled:opacity-40";
 /** A secondary button for an action that cannot simply be taken back: red only on hover. Its own

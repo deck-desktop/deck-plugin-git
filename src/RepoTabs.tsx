@@ -139,7 +139,7 @@ function useDirty(repos: string[]): ReadonlySet<string> {
 export function RepoSelect({ cwd, repos, repo, onPick }: { cwd: string; repos: string[]; repo: string; onPick: (r: string) => void }) {
   return (
     <select value={repo} onChange={(e) => onPick(e.target.value)} title="Repository"
-      className="h-7 max-w-40 rounded-lg border border-subtle bg-elev px-2 text-[12px] text-text-primary outline-none transition-colors hover:border-strong focus:border-[var(--accent)]">
+      className="h-7 max-w-40 rounded-[8px] border border-subtle bg-elev px-2 text-[12px] text-text-primary outline-none transition-colors hover:border-strong focus:border-[var(--accent)]">
       {repos.map((r) => <option key={r} value={r}>{repoLabel(cwd, r)}</option>)}
     </select>
   );

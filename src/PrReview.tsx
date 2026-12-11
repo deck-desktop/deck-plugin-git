@@ -156,7 +156,7 @@ export function PrView({ root, remote, number, theme, onConfirm, onOpenCommit }:
                       </div>
                     ))}
                   </div>
-                  <div className="mt-4 rounded-lg border border-subtle bg-elev focus-within:border-[var(--accent)]">
+                  <div className="mt-4 rounded-[8px] border border-subtle bg-elev focus-within:border-[var(--accent)]">
                     <textarea value={comment} onChange={(ev) => setComment(ev.target.value)} rows={2} placeholder="Leave a comment" aria-label="Leave a comment"
                       onKeyDown={(ev) => { if (ev.key === "Enter" && ev.ctrlKey && comment.trim()) sendComment(); }}
                       className={field + " block resize-y border-0 bg-transparent px-3 py-2 leading-5"} />

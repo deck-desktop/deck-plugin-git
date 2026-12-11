@@ -78,7 +78,7 @@ export function ErrorText({ e, root, pre = true }: { e: unknown; root: string; p
             const { text: label, icon: Icon } = LABEL(f);
             return (
               <button key={f.kind} onClick={() => run(root, f)}
-                className={"flex h-8 items-center gap-1.5 rounded-lg px-3 text-[12.5px] font-medium transition "
+                className={"flex h-8 items-center gap-1.5 rounded-[8px] px-3 text-[12.5px] font-medium transition "
                   + (i === 0 ? "text-white hover:brightness-110" : "bg-elev text-text-secondary shadow-[inset_0_0_0_1px_var(--border-strong)] hover:text-text-primary")}
                 style={i === 0 ? { background: "var(--accent)" } : undefined}>
                 <Icon size={13} /> {label}

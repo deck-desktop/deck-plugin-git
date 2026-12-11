@@ -166,7 +166,7 @@ export function PrFiles({ root, host, remote, d, theme, onConfirm }: { root: str
             <span className="mr-1 tabular-nums"><span style={{ color: "var(--git-added)" }}>+{pick.adds}</span> <span style={{ color: "var(--git-deleted)" }}>-{pick.dels}</span></span>
             {commentable && (
               <button onClick={() => setShowComments(!showComments)} title="Line comments on this file" aria-pressed={showComments}
-                className={"flex h-7 shrink-0 items-center gap-1.5 rounded-lg px-2 transition-colors " + (showComments ? "text-text-primary" : "hover:bg-white/5 hover:text-text-primary")}
+                className={"flex h-7 shrink-0 items-center gap-1.5 rounded-[8px] px-2 transition-colors " + (showComments ? "text-text-primary" : "hover:bg-white/5 hover:text-text-primary")}
                 style={showComments ? toggledOn : undefined}>
                 <MessageSquare size={13} /> Comments{fileThreads.length ? ` (${fileThreads.length})` : ""}
               </button>
@@ -174,7 +174,7 @@ export function PrFiles({ root, host, remote, d, theme, onConfirm }: { root: str
             {!mediaKind(pick.rel) && (
               <button onClick={() => { setSideBySide(!sideBySide); saveFlag(SPLIT_KEY, !sideBySide); }}
                 title={sideBySide ? "Show inline" : "Show side by side"}
-                className="flex h-7 shrink-0 items-center gap-1.5 rounded-lg px-2 transition-colors hover:bg-white/5 hover:text-text-primary">
+                className="flex h-7 shrink-0 items-center gap-1.5 rounded-[8px] px-2 transition-colors hover:bg-white/5 hover:text-text-primary">
                 {sideBySide ? <><Rows2 size={13} /> Inline</> : <><Columns2 size={13} /> Side by side</>}
               </button>
             )}

@@ -128,7 +128,7 @@ export function PrDialog({ root, head, base: wantBase, remote, onClose, onDone, 
           <div className="mt-1 flex flex-wrap items-center gap-1.5 text-[12px] text-text-muted">
             <span className="font-mono text-text-secondary">{head}</span> into
             <select value={base} onChange={(e) => { setBase(e.target.value); }}
-              className="h-7 rounded-lg border border-subtle bg-elev px-2 font-mono text-[12px] text-text-primary outline-none transition-colors hover:border-strong focus:border-[var(--accent)]">
+              className="h-7 rounded-[8px] border border-subtle bg-elev px-2 font-mono text-[12px] text-text-primary outline-none transition-colors hover:border-strong focus:border-[var(--accent)]">
               {!branches.includes(base) && base && <option value={base}>{base}</option>}
               {branches.map((b) => <option key={b} value={b}>{b}</option>)}
             </select>
@@ -148,7 +148,7 @@ export function PrDialog({ root, head, base: wantBase, remote, onClose, onDone, 
                   <span className={heading}>Reviewers</span>
                   {reviewers.length > 0 && <span className="min-w-0 truncate text-[11.5px] text-text-muted">{reviewers.join(", ")}</span>}
                   <input value={filter} onChange={(e) => setFilter(e.target.value)} placeholder="Filter"
-                    className="ml-auto h-7 w-36 rounded-lg border border-subtle bg-elev px-2.5 text-[12px] text-text-primary outline-none transition-colors placeholder:text-text-muted focus:border-[var(--accent)]" />
+                    className="ml-auto h-7 w-36 rounded-[8px] border border-subtle bg-elev px-2.5 text-[12px] text-text-primary outline-none transition-colors placeholder:text-text-muted focus:border-[var(--accent)]" />
                 </div>
                 <div className="flex max-h-24 flex-wrap gap-1 overflow-y-auto">
                   {people.map((u) => (
