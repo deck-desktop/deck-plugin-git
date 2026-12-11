@@ -13,7 +13,7 @@ import { gitDiscard, gitStage, gitUnstage, gitCommit, gitCommitAmend, gitUndoCom
 import { FileIcon } from "../shim/ui.js";
 import { useMessageVersion, useWriting, writeMessage } from "./aimessage";
 import type { ConfirmState } from "../shim/ui.js";
-import { ContextMenu, type MenuEntry } from "../shim/ui.js";
+import { CommitAs, ContextMenu, type MenuEntry } from "../shim/ui.js";
 import type { IconTheme } from "../shim/ui.js";
 import { useEditorSettings } from "../shim/ui.js";
 import { statusColor, buildChangeTree, collectFiles, type TreeNodeOf } from "../shim/ui.js";
@@ -23,6 +23,8 @@ import { failedDialog } from "./ErrorText";
 
 /** Fired on window with the repo root as detail after this panel changes the repo; the graph reloads. */
 export const GIT_CHANGED = "deck-git-changed";
+
+const hasCommitAs = !!(window as { __deck?: { ui?: { CommitAs?: unknown } } }).__deck?.ui?.CommitAs;
 
 /**
  * The last action that can be taken back, per repo — GitKraken's one step of undo. Set by the
@@ -347,6 +349,9 @@ export function WorkPanel({ root, polled, theme, treeView, onToggleTree, onOpenF
       {/* The commit box. Ctrl+Enter commits from either field. */}
       <div className="space-y-1.5 border-t border-subtle px-2.5 pb-2.5 pt-2"
         onKeyDown={(e) => { if (e.key === "Enter" && e.ctrlKey) { e.preventDefault(); void commit(); } }}>
+        {/* Who the commit is made as, as over Source Control's box. A Deck older than the one that
+            added it has no CommitAs, and the box goes without. */}
+        {hasCommitAs && <CommitAs root={root} />}
         <div className="relative">
           {/* One line of text, wrapped onto as many rows as it needs (field-sizing grows the box
               to fit). Enter would only add a line break a summary cannot have; Ctrl+Enter still
