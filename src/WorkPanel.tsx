@@ -104,6 +104,7 @@ export function WorkPanel({ root, polled, theme, treeView, onToggleTree, onOpenF
   // Collapsed sections ("Unstaged", "Staged") and tree-view folders, keyed by list and path so the
   // two lists fold separately.
   const [folded, setFolded] = useState<Set<string>>(kept?.folded ?? new Set());
+  const boxOpen = !folded.has("Commit");
   const fold = (key: string) => setFolded((f) => { const n = new Set(f); if (!n.delete(key)) n.add(key); return n; });
   useEffect(() => { drafts.set(root, { summary, desc, folded }); }, [root, summary, desc, folded]);
   useEffect(() => { const d = drafts.get(root); if (d) { setSummary(d.summary); setDesc(d.desc); } }, [landed]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -347,8 +348,14 @@ export function WorkPanel({ root, polled, theme, treeView, onToggleTree, onOpenF
       </div>
 
       {/* The commit box. Ctrl+Enter commits from either field. */}
-      <div className="space-y-1.5 border-t border-subtle px-2.5 pb-2.5 pt-2"
+      <div className={"space-y-1.5 border-t border-subtle px-2.5 pt-1 " + (boxOpen ? "pb-2.5" : "pb-1")}
         onKeyDown={(e) => { if (e.key === "Enter" && e.ctrlKey) { e.preventDefault(); void commit(); } }}>
+        {/* Folds away like a section, kept per repo with the sections' folds, to give the lists the room. */}
+        <button onClick={() => fold("Commit")} title={boxOpen ? "Collapse" : "Expand"} className="flex h-7 w-full items-center gap-1.5 px-1 text-left">
+          <ChevronRight size={12} className="shrink-0 text-text-muted transition-transform" style={{ transform: boxOpen ? "rotate(90deg)" : "none" }} />
+          <span className={heading}>Commit</span>
+        </button>
+        {boxOpen && (<>
         {/* Who the commit is made as, as over Source Control's box. A Deck older than the one that
             added it has no CommitAs, and the box goes without. */}
         {hasCommitAs && <CommitAs root={root} />}
@@ -389,6 +396,7 @@ export function WorkPanel({ root, polled, theme, treeView, onToggleTree, onOpenF
             onClick={(e) => { const r = e.currentTarget.getBoundingClientRect(); setCommitMenu({ x: r.right, y: r.top - 4 }); }}
             className="flex items-center border-l border-white/20 px-2 hover:brightness-110 disabled:opacity-50"><ChevronDown size={14} /></button>
         </div>
+        </>)}
         {commitMenu && (
           <ContextMenu x={commitMenu.x} y={commitMenu.y} alignRight onClose={() => setCommitMenu(null)} items={[
             { label: amend ? "Amend & Push" : "Commit & Push", icon: ArrowUpFromLine, onClick: () => void commit("push") },
