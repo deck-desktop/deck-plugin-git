@@ -7,6 +7,7 @@
 // still reading it — so the pane carries the two pieces of the editor it needs: the Commit panel
 // and a read-only diff per file.
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { motion } from "framer-motion";
 import { getPending, subscribePending, takePending } from "./pending";
 import { ArrowLeft, ChevronLeft, ChevronRight, FolderGit2, X } from "lucide-react";
 import { GitGraph, commitFileSides, WORKTREE } from "./GitGraph";
@@ -369,9 +370,12 @@ export default function GraphPane({ cwd, paneId }: { cwd: string; paneId?: strin
         <>
           <div {...sideDrag} title="Drag to resize"
             className="my-3 w-1.5 shrink-0 cursor-col-resize rounded-full transition-colors hover:bg-[var(--accent)]" />
-          <div className="my-1.5 mr-1.5 flex min-h-0 shrink-0 flex-col overflow-hidden rounded-[10px] border border-subtle bg-panel" style={{ width: sideW }}>
+          {/* Slides in from the right as it opens. Its width stays a style, not animated, so a drag
+              of the gutter follows the pointer. */}
+          <motion.div className="my-1.5 mr-1.5 flex min-h-0 shrink-0 flex-col overflow-hidden rounded-[8px] border border-subtle bg-panel" style={{ width: sideW }}
+            initial={{ opacity: 0, x: 24 }} animate={{ opacity: 1, x: 0 }} transition={{ duration: 0.18, ease: "easeOut" }}>
             {panelBody}
-          </div>
+          </motion.div>
         </>
       ))}
       <ConfirmDialog state={confirm} onClose={() => setConfirm(null)} />
