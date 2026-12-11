@@ -372,7 +372,7 @@ export default function GraphPane({ cwd, paneId }: { cwd: string; paneId?: strin
             className="my-3 w-1.5 shrink-0 cursor-col-resize rounded-full transition-colors hover:bg-[var(--accent)]" />
           {/* Slides in from the right as it opens. Its width stays a style, not animated, so a drag
               of the gutter follows the pointer. */}
-          <motion.div className="my-1.5 mr-1.5 flex min-h-0 shrink-0 flex-col overflow-hidden rounded-[8px] border border-subtle bg-panel" style={{ width: sideW }}
+          <motion.div className="my-1.5 mr-1.5 flex min-h-0 shrink-0 flex-col overflow-hidden rounded-[3px] border border-subtle bg-panel" style={{ width: sideW }}
             initial={{ opacity: 0, x: 24 }} animate={{ opacity: 1, x: 0 }} transition={{ duration: 0.18, ease: "easeOut" }}>
             {panelBody}
           </motion.div>
