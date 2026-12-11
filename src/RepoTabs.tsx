@@ -191,7 +191,7 @@ export function RepoTabs({ repos, hidden, repo, onPick, onReorder, onHide, onSho
             onClick={() => { if (!drag.justDragged() && !on) onPick(r); }}
             onAuxClick={(e) => { if (e.button === 1 && closable) { e.preventDefault(); onHide(r); } }}
             onKeyDown={(e) => { if ((e.key === "Enter" || e.key === " ") && !on) { e.preventDefault(); onPick(r); } }}
-            className={"group/tab relative flex h-7 flex-none cursor-default select-none items-center gap-1.5 rounded-md pl-2.5 pr-1 text-[12px] outline-none transition-colors focus-visible:ring-1 focus-visible:ring-[var(--accent)] "
+            className={"group/tab relative flex h-7 flex-none cursor-default select-none items-center gap-1.5 rounded-[6px] pl-2.5 pr-1 text-[12px] outline-none transition-colors focus-visible:ring-1 focus-visible:ring-[var(--accent)] "
               + (on ? "font-medium text-text-primary" : "bg-[color-mix(in_srgb,var(--bg-elev)_50%,transparent)] text-text-muted hover:bg-[var(--bg-hover)] hover:text-text-primary")
               + (drag.dragId === r ? " ring-1 ring-[var(--accent)]" : "")}
             style={{ width, ...(on ? { background: "var(--bg-elev)", boxShadow: "inset 0 0 0 1px var(--border-strong)" } : {}) }}>

@@ -244,7 +244,7 @@ export function WorkPanel({ root, polled, theme, treeView, onToggleTree, onOpenF
     const name = baseName(r.rel);
     const dir = depth === undefined ? r.rel.slice(0, -name.length).replace(/\/$/, "") : "";
     return (
-      <div key={rowKey(r)} className={"group flex h-6 items-center gap-1.5 rounded-md pl-1.5 pr-1 text-[12.5px] transition-colors "
+      <div key={rowKey(r)} className={"group flex h-6 items-center gap-1.5 rounded-[6px] pl-1.5 pr-1 text-[12.5px] transition-colors "
         + (selected === rowKey(r) ? "text-text-primary" : "text-text-secondary hover:bg-white/5 hover:text-text-primary")}
         style={{ paddingLeft: depth !== undefined ? 6 + depth * 14 : undefined, background: selected === rowKey(r) ? "var(--accent-soft)" : undefined }}
         onContextMenu={(e) => openMenu(e, [r], r)}>
@@ -282,7 +282,7 @@ export function WorkPanel({ root, polled, theme, treeView, onToggleTree, onOpenF
     return (
       <div className="mb-1">
         {/* The section's actions show while its heading is hovered, as a row's do. */}
-        <div className="group flex h-7 items-center gap-1 rounded-md px-1">
+        <div className="group flex h-7 items-center gap-1 rounded-[6px] px-1">
           <button onClick={() => fold(title)} title={open ? "Collapse" : "Expand"} className="flex min-w-0 flex-1 items-center gap-1.5 text-left">
             <ChevronRight size={12} className="shrink-0 text-text-muted transition-transform" style={{ transform: open ? "rotate(90deg)" : "none" }} />
             <span className={heading}>{title}</span>
@@ -302,7 +302,7 @@ export function WorkPanel({ root, polled, theme, treeView, onToggleTree, onOpenF
     const open = !folded.has(key);
     return (
       <Fragment key={key}>
-        <div className="group flex h-6 items-center gap-1 rounded-md pr-1 text-[12.5px] text-text-secondary transition-colors hover:bg-white/5 hover:text-text-primary"
+        <div className="group flex h-6 items-center gap-1 rounded-[6px] pr-1 text-[12.5px] text-text-secondary transition-colors hover:bg-white/5 hover:text-text-primary"
           style={{ paddingLeft: 6 + depth * 14 }} onContextMenu={(e) => openMenu(e, collectFiles(n), null)}>
           <button onClick={() => fold(key)} className="flex min-w-0 flex-1 items-center gap-1.5 text-left">
             <ChevronRight size={12} className="shrink-0 text-text-muted transition-transform" style={{ transform: open ? "rotate(90deg)" : "none" }} />
@@ -373,7 +373,7 @@ export function WorkPanel({ root, polled, theme, treeView, onToggleTree, onOpenF
             className={field + " block resize-none px-2.5 py-1.5 pr-8 leading-5"} />
           {/* Inside the box, at its end, as a field's own controls are. */}
           <button onClick={generate} disabled={!!busy || writing} title="Generate a message with AI"
-            className="absolute right-1 top-1 grid size-6 place-items-center rounded-md text-text-muted transition-colors hover:bg-white/5 hover:text-[var(--accent)] disabled:opacity-40">
+            className="absolute right-1 top-1 grid size-6 place-items-center rounded-[6px] text-text-muted transition-colors hover:bg-white/5 hover:text-[var(--accent)] disabled:opacity-40">
             {writing ? <Loader2 size={14} className="animate-spin" /> : <Sparkles size={14} />}
           </button>
         </div>

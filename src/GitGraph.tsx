@@ -109,7 +109,7 @@ type MergeStyle = "no-ff" | "ff" | "squash";
 function MergeStyleChoice({ pick }: { pick: (s: MergeStyle) => void }) {
   const [style, setStyle] = useState<MergeStyle>("no-ff");
   const opt = (v: MergeStyle, label: string, sub: string) => (
-    <label className="flex cursor-pointer items-start gap-2 rounded-md px-1.5 py-1 transition-colors hover:bg-white/5">
+    <label className="flex cursor-pointer items-start gap-2 rounded-[6px] px-1.5 py-1 transition-colors hover:bg-white/5">
       <input type="radio" checked={style === v} onChange={() => { setStyle(v); pick(v); }} className="mt-1 accent-[var(--accent)]" />
       <span><span className="text-text-primary">{label}</span><span className="block text-[11px] text-text-muted">{sub}</span></span>
     </label>
@@ -1285,7 +1285,7 @@ export function GitGraph({ root, onOpenCommit, onConfirm, onRepoChanged, rel, fo
   if (loading) return <div className="flex h-full items-center justify-center text-[12.5px] text-text-muted"><Loader2 size={15} className="mr-2 animate-spin" /> Loading the graph…</div>;
   if (!commits.length) return (
     <div className="flex h-full items-center justify-center px-6">
-      <div className="flex max-w-sm items-start gap-2.5 rounded-lg border border-subtle bg-elev px-3 py-3 text-[12px] leading-relaxed text-text-muted">
+      <div className="flex max-w-sm items-start gap-2.5 rounded-[8px] border border-subtle bg-elev px-3 py-3 text-[12px] leading-relaxed text-text-muted">
         <GitCommitHorizontal size={16} className="mt-0.5 shrink-0" />
         <span>{rel ? `No commit has touched ${rel} yet.` : "No commits here yet. Make the first one from the Editor's Source Control or a terminal, and its history shows here."}</span>
       </div>
@@ -1331,7 +1331,7 @@ export function GitGraph({ root, onOpenCommit, onConfirm, onRepoChanged, rel, fo
           )}
           <button onClick={() => (searchOpen ? closeSearch() : openSearch())} title={`Search (message, author, hash) — ${formatChord(chordFor("plugin:git:search"))}`}
             aria-pressed={searchOpen} style={searchOpen ? toggledOn : undefined}
-            className={"grid size-7 shrink-0 place-items-center rounded-lg transition-colors " + (searchOpen ? "text-text-primary" : "text-text-muted hover:bg-white/5 hover:text-text-primary")}>
+            className={"grid size-7 shrink-0 place-items-center rounded-[8px] transition-colors " + (searchOpen ? "text-text-primary" : "text-text-muted hover:bg-white/5 hover:text-text-primary")}>
             <Search size={14} />
           </button>
           {/* Branch filter. Hidden for a single file's history: that view follows one path through
@@ -1369,7 +1369,7 @@ export function GitGraph({ root, onOpenCommit, onConfirm, onRepoChanged, rel, fo
             title="Enter: next match · Shift+Enter: previous · Esc: close"
             className="min-w-0 flex-1 bg-transparent text-[12.5px] text-text-primary outline-none placeholder:text-text-muted" />
           {q && <span className="shrink-0 text-[11px] tabular-nums text-text-muted">{matches.length} match{matches.length === 1 ? "" : "es"}</span>}
-          <button onClick={closeSearch} title="Close search" className="grid size-6 shrink-0 place-items-center rounded-md text-text-muted transition-colors hover:bg-white/5 hover:text-text-primary"><X size={13} /></button>
+          <button onClick={closeSearch} title="Close search" className="grid size-6 shrink-0 place-items-center rounded-[6px] text-text-muted transition-colors hover:bg-white/5 hover:text-text-primary"><X size={13} /></button>
         </div>
         </div>
       )}
@@ -1519,7 +1519,7 @@ export function GitGraph({ root, onOpenCommit, onConfirm, onRepoChanged, rel, fo
       )}
       {pullMenu && <ContextMenu x={pullMenu.x} y={pullMenu.y} items={pullItems()} onClose={() => setPullMenu(null)} />}
       {drag && (
-        <div className="pointer-events-none fixed z-[200] rounded-md border border-subtle px-2 py-1 text-[11px] font-medium text-text-primary shadow-2xl"
+        <div className="pointer-events-none fixed z-[200] rounded-[6px] border border-subtle px-2 py-1 text-[11px] font-medium text-text-primary shadow-2xl"
           style={{ left: drag.x + 12, top: drag.y + 8, background: "var(--bg-card)" }}>
           {drag.g.name} → drop on a branch
         </div>

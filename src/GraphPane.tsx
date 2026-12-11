@@ -333,7 +333,7 @@ export default function GraphPane({ cwd, paneId }: { cwd: string; paneId?: strin
             {repos === null ? null
               : !repo ? (
                 <div className="flex h-full items-center justify-center px-6">
-                  <div className="flex max-w-sm items-start gap-2.5 rounded-lg border border-subtle bg-elev px-3 py-3 text-[12px] leading-relaxed text-text-muted">
+                  <div className="flex max-w-sm items-start gap-2.5 rounded-[8px] border border-subtle bg-elev px-3 py-3 text-[12px] leading-relaxed text-text-muted">
                     <FolderGit2 size={16} className="mt-0.5 shrink-0" />
                     <span>No git repository in this folder. Open the workspace on a folder that holds one, or run <span className="font-mono text-text-secondary">git init</span> in a terminal here, to see its history.</span>
                   </div>

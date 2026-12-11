@@ -102,7 +102,7 @@ export function PrFiles({ root, host, remote, d, theme, onConfirm }: { root: str
   const commentable = !!pick && !mediaKind(pick.rel);
 
   const threadCard = (t: PrThread) => (
-    <div key={t.id} className={"mb-2 overflow-hidden rounded-lg border border-subtle " + (t.resolved ? "opacity-60" : "")} style={{ background: "var(--bg-card)" }}>
+    <div key={t.id} className={"mb-2 overflow-hidden rounded-[8px] border border-subtle " + (t.resolved ? "opacity-60" : "")} style={{ background: "var(--bg-card)" }}>
       <button onClick={() => { if (t.line) setReveal({ line: t.line, side: t.side, n: Date.now() }); }}
         title={t.line ? "Show this line" : "The code under it has changed since"}
         className="flex w-full items-center gap-1.5 px-2 py-1 text-left text-[11px] text-text-muted hover:text-text-primary">
@@ -149,7 +149,7 @@ export function PrFiles({ root, host, remote, d, theme, onConfirm }: { root: str
             ? buildChangeTree(files).map((n, i) => <CommitRow key={i} node={n} depth={0} theme={theme} onOpen={setPick} activeRel={pick?.rel} />)
             : files.map((f) => (
               <button key={f.rel} onClick={() => setPick(f)} title={f.rel}
-                className={"flex h-6 w-full items-center gap-1.5 rounded-md px-1.5 text-left text-[12.5px] transition-colors " + (pick?.rel === f.rel ? "" : "hover:bg-white/5")}
+                className={"flex h-6 w-full items-center gap-1.5 rounded-[6px] px-1.5 text-left text-[12.5px] transition-colors " + (pick?.rel === f.rel ? "" : "hover:bg-white/5")}
                 style={pick?.rel === f.rel ? { background: "var(--accent-soft)" } : undefined}>
                 <FileIcon icon={theme.file(baseName(f.rel))} size={15} />
                 <span className="min-w-0 flex-1 truncate" style={{ color: statusColor(f.letter) }}>{baseName(f.rel)}</span>
@@ -196,7 +196,7 @@ export function PrFiles({ root, host, remote, d, theme, onConfirm }: { root: str
         {commentable && showComments && (
           <div className="scroll-thin w-[300px] shrink-0 overflow-y-auto border-l border-subtle bg-panel p-2">
             {compose ? (
-              <div className="mb-2 rounded-lg border p-2" style={{ borderColor: "var(--accent)", background: "var(--bg-card)" }}
+              <div className="mb-2 rounded-[8px] border p-2" style={{ borderColor: "var(--accent)", background: "var(--bg-card)" }}
                 onKeyDown={(e) => { if (e.key === "Escape") setCompose(null); }}>
                 <div className="mb-1.5 text-[11px] text-text-muted">
                   New comment on line {compose.line} · {compose.side === "LEFT" ? "old" : "new"} version

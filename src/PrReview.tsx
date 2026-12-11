@@ -104,7 +104,7 @@ export function PrView({ root, remote, number, theme, onConfirm, onOpenCommit }:
             </div>
             <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-[12px] text-text-muted">
               <span className="flex items-center gap-1.5"><Person name={d.author} url={pictureOf(host, d.author, d.avatars?.[d.author])} size={18} /><span className="text-text-secondary">{d.author}</span></span>
-              <span className="flex h-[22px] items-center gap-1.5 rounded-md border border-subtle bg-elev px-2 font-mono text-[11.5px] text-text-secondary" title={`${d.head} into ${d.base}`}>
+              <span className="flex h-[22px] items-center gap-1.5 rounded-[6px] border border-subtle bg-elev px-2 font-mono text-[11.5px] text-text-secondary" title={`${d.head} into ${d.base}`}>
                 <span className="min-w-0 truncate">{d.head}</span><ArrowRight size={11} className="shrink-0 text-text-muted" /><span className="shrink-0">{d.base}</span>
               </span>
               {d.additions != null && <span className="tabular-nums"><span style={{ color: "var(--git-added)" }}>+{d.additions}</span> <span style={{ color: "var(--git-deleted)" }}>−{d.deletions}</span></span>}

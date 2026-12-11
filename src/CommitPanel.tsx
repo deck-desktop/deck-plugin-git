@@ -36,7 +36,7 @@ export function CommitRow({ node, depth, theme, onOpen, onEdit, activeRel, onHis
   const [collapsed, setCollapsed] = useState(false);
   if (node.kind === "file") {
     return (
-      <div className={"group flex h-6 items-center gap-1.5 rounded-md pr-1 text-[12.5px] transition-colors "
+      <div className={"group flex h-6 items-center gap-1.5 rounded-[6px] pr-1 text-[12.5px] transition-colors "
         + (activeRel === node.row.rel ? "text-text-primary" : "text-text-secondary hover:bg-white/5 hover:text-text-primary")}
         style={{ paddingLeft: 6 + depth * 14, background: activeRel === node.row.rel ? "var(--accent-soft)" : undefined }}
         onContextMenu={onMenu && ((e) => onMenu(e, node.row))}>
@@ -73,7 +73,7 @@ export function CommitRow({ node, depth, theme, onOpen, onEdit, activeRel, onHis
   }
   return (
     <>
-      <div className="group flex h-6 items-center gap-1 rounded-md pr-1 text-[12.5px] text-text-secondary transition-colors hover:bg-white/5 hover:text-text-primary"
+      <div className="group flex h-6 items-center gap-1 rounded-[6px] pr-1 text-[12.5px] text-text-secondary transition-colors hover:bg-white/5 hover:text-text-primary"
         style={{ paddingLeft: 6 + depth * 14 }}>
         <button onClick={() => setCollapsed((c) => !c)} className="flex min-w-0 flex-1 items-center gap-1.5 text-left">
           <ChevronRight size={12} className="shrink-0 text-text-muted transition-transform" style={{ transform: collapsed ? "none" : "rotate(90deg)" }} />
@@ -171,12 +171,12 @@ export function CommitPanel({ view, root, busy, treeView, onToggleTree, theme, o
             <span className="shrink-0 text-[11px] text-text-muted">{[when(view.meta).date, when(view.meta).time].filter(Boolean).join(", ")}</span>
           </div>
           <div className="flex flex-wrap items-center gap-1.5 font-mono text-[11px]">
-            <span className="rounded-md px-1.5 py-0.5 text-text-secondary" style={{ background: "var(--bg-elev)" }} title={view.hash}>{view.hash.slice(0, 7)}</span>
+            <span className="rounded-[6px] px-1.5 py-0.5 text-text-secondary" style={{ background: "var(--bg-elev)" }} title={view.hash}>{view.hash.slice(0, 7)}</span>
             {view.meta.parents[0] && (
               <span className="flex min-w-0 items-center gap-1 text-text-muted" title={view.meta.parents.join(", ")}>
                 <span className="font-sans">{view.meta.parents.length > 1 ? "merge of" : "parent"}</span>
                 {view.meta.parents.map((p) => (
-                  <span key={p} className="rounded-md px-1.5 py-0.5" style={{ background: "var(--bg-elev)" }}>{p.slice(0, 7)}</span>
+                  <span key={p} className="rounded-[6px] px-1.5 py-0.5" style={{ background: "var(--bg-elev)" }}>{p.slice(0, 7)}</span>
                 ))}
               </span>
             )}

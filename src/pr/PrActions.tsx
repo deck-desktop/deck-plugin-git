@@ -53,7 +53,7 @@ export function PrActions({ at, d, host, primary, verdicts, busy, run }: {
   ];
 
   /** The open action's own small form, on a line of its own under the header. */
-  const card = "space-y-2.5 rounded-lg border border-subtle p-3 text-[12px] text-text-secondary";
+  const card = "space-y-2.5 rounded-[8px] border border-subtle p-3 text-[12px] text-text-secondary";
   const under = (body: ReactNode) => <div className="basis-full"><div className={card} style={{ background: "var(--bg-card)", maxWidth: 560 }}>{body}</div></div>;
 
   return (

@@ -113,7 +113,7 @@ export function PrList({ root, selected, onOpen, onClose }: {
             {g.bots.length > 0 && (
               <div className="mt-2">
                 <button onClick={() => setBotsOpen(!botsOpen)} aria-expanded={botsOpen}
-                  className="flex h-8 w-full items-center gap-2 rounded-md px-2 text-left text-[12.5px] text-text-secondary transition-colors hover:bg-white/5 hover:text-text-primary">
+                  className="flex h-8 w-full items-center gap-2 rounded-[6px] px-2 text-left text-[12.5px] text-text-secondary transition-colors hover:bg-white/5 hover:text-text-primary">
                   <Bot size={14} className="shrink-0 text-text-muted" />
                   <span className="min-w-0 flex-1 truncate">Bots' updates</span>
                   <span className={countChip}>{g.bots.length}</span>
@@ -122,7 +122,7 @@ export function PrList({ root, selected, onOpen, onClose }: {
                 {/* Opened, a line each: what it is, a dot for its checks, its number. */}
                 {botsOpen && g.bots.map((r) => (
                   <button key={r.number} onClick={() => open(r)} onContextMenu={rowMenu(r)} title={`${r.title}\n${r.author} · ${ago(r.updatedAt)}`}
-                    className={"flex h-6 w-full items-center gap-2 rounded-md pl-8 pr-2 text-left text-[12px] transition-colors " + (selected === r.number ? "" : "hover:bg-white/5")}
+                    className={"flex h-6 w-full items-center gap-2 rounded-[6px] pl-8 pr-2 text-left text-[12px] transition-colors " + (selected === r.number ? "" : "hover:bg-white/5")}
                     style={selected === r.number ? { background: "var(--accent-soft)" } : undefined}>
                     <span className="size-[7px] shrink-0 rounded-full" style={{ background: STATE_COLOR[r.state] }} />
                     <span className="min-w-0 flex-1 truncate text-text-secondary">{r.title}</span>
@@ -159,7 +159,7 @@ function Group({ title, rows, accent, host, selected, onOpen, onMenu }: {
         const on = selected === r.number;
         return (
           <button key={r.number} onClick={() => onOpen(r)} onContextMenu={onMenu(r)} title={`${r.head} → ${r.base}`}
-            className={"flex w-full gap-2 rounded-md px-2 py-1.5 text-left transition-colors " + (on ? "" : "hover:bg-white/5")}
+            className={"flex w-full gap-2 rounded-[6px] px-2 py-1.5 text-left transition-colors " + (on ? "" : "hover:bg-white/5")}
             style={on ? { background: "var(--accent-soft)" } : undefined}>
             {/* Who opened it, the dot its checks' state. */}
             <span style={{ marginTop: 1, opacity: r.isDraft ? 0.6 : 1 }}><Person name={r.author} url={pictureOf(host, r.author, r.avatar)} size={20} dot={r.isDraft || r.state === "none" ? undefined : STATE_COLOR[r.state]} /></span>

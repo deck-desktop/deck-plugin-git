@@ -15,7 +15,7 @@ export function PrSide({ d, host }: { d: PrDetail; host: PrHost }) {
   return (
     <aside className="flex flex-col gap-5" style={{ flex: "1 1 260px", maxWidth: 320 }}>
       {d.state === "OPEN" && (
-        <section className="rounded-lg border border-subtle bg-panel p-3">
+        <section className="rounded-[8px] border border-subtle bg-panel p-3">
           <h4 className={heading + " mb-1.5"}>{title}</h4>
           {readiness(d).map((r) => (
             <div key={r.label} className="flex h-7 items-center gap-2.5 text-[12.5px]">
@@ -24,7 +24,7 @@ export function PrSide({ d, host }: { d: PrDetail; host: PrHost }) {
               <span className="min-w-0 truncate text-[11.5px] text-text-muted" title={r.value}>{r.value}</span>
             </div>
           ))}
-          {blocker && <p className="mt-2 rounded-md px-2.5 py-2 text-[12px]" style={{ ...chipTone(TONE.bad), lineHeight: "18px" }}>{blocker}</p>}
+          {blocker && <p className="mt-2 rounded-[6px] px-2.5 py-2 text-[12px]" style={{ ...chipTone(TONE.bad), lineHeight: "18px" }}>{blocker}</p>}
         </section>
       )}
 
