@@ -13,7 +13,7 @@ export function CommitModal({ doc, onClose, panel, diff }: {
   return createPortal(
     <div className="fixed inset-0 flex items-center justify-center" onClick={onClose}
       style={{ zIndex: 200, background: "rgb(0 0 0 / 0.5)", backdropFilter: "blur(2px)" }}>
-      <div className="flex overflow-hidden rounded-[12px] border border-subtle bg-card shadow-2xl" onClick={(e) => e.stopPropagation()}
+      <div className="flex overflow-hidden rounded-[8px] border border-subtle bg-card shadow-2xl" onClick={(e) => e.stopPropagation()}
         style={{ width: diff ? "min(1400px, 94vw)" : "min(520px, 94vw)", height: diff ? "88vh" : "min(760px, 88vh)" }}>
         <div className={"flex min-h-0 flex-col " + (diff ? "shrink-0 border-r border-subtle" : "min-w-0 flex-1")} style={diff ? { width: 340 } : undefined}>
           {panel}

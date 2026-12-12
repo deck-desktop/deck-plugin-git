@@ -118,7 +118,7 @@ export function PrDialog({ root, head, base: wantBase, remote, onClose, onDone, 
   return createPortal(
     <div className="fixed inset-0 z-[140] flex items-center justify-center bg-black/50 backdrop-blur-[2px]" onClick={onClose}
       onKeyDown={(e) => { if (e.key === "Escape") onClose(); if (e.key === "Enter" && e.ctrlKey) void submit(); }}>
-      <div className="flex max-h-[90vh] w-[720px] max-w-[calc(100vw-32px)] flex-col overflow-hidden rounded-[12px] border border-subtle shadow-2xl"
+      <div className="flex max-h-[90vh] w-[720px] max-w-[calc(100vw-32px)] flex-col overflow-hidden rounded-[8px] border border-subtle shadow-2xl"
         style={{ background: "var(--bg-card)" }} onClick={(e) => e.stopPropagation()}>
         <div className="flex min-h-0 flex-1 flex-col px-5 pb-4 pt-5">
           <div className="flex items-center gap-2">
