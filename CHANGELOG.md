@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.12.0 (2026-12-12)
+
+- The commit box shows who the commit is made as, from Deck's Git identities, and lets another identity be chosen for the repository. Needs Deck 1.24.0.
+- The commit box folds away under a Commit heading, as Unstaged and Staged do, and slides open and shut.
+- Opening the graph fetches from the remote, at most once a minute per repository; how often is a setting (every time, once a minute, every 5 or 15 minutes, or never).
+- Commit times in the graph and details, and Copy branch name.
+- Repository tabs show no dot for a change in line endings only, and the dots are in the + menu.
+- The Git tab keeps its place in pull requests across tab switches.
+- Squarer corners throughout, matching Deck 1.24.0.
+
 ## 1.11.0 (2026-11-26)
 
 - Pull requests reworked. The list is one list in groups, Waiting for you, Yours, Everyone else,
