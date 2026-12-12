@@ -118,7 +118,7 @@ function AuthorCard({ at, root, name, email }: { at: { rect: DOMRect; doc: Docum
   const left = Math.max(8, Math.min(rect.left + rect.width / 2 - 24, win.innerWidth - width - 8));
   const below = rect.bottom + 64 < win.innerHeight;
   return createPortal(
-    <div className="pointer-events-none fixed z-[120] flex animate-[menu-in_110ms_ease-out] items-center gap-2.5 rounded-[10px] border border-subtle bg-card p-2.5 shadow-2xl"
+    <div className="pointer-events-none fixed z-[120] flex animate-[menu-in_110ms_ease-out] items-center gap-2.5 rounded-[8px] border border-subtle bg-card p-2.5 shadow-2xl"
       style={{ left, width, ...(below ? { top: rect.bottom + 6 } : { bottom: win.innerHeight - rect.top + 6 }) }}>
       <Avatar root={root} name={name} email={email} className="size-9 shrink-0 rounded-full" />
       <div className="min-w-0">

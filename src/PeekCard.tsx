@@ -22,7 +22,7 @@ export function PeekCard({ at, root, commit, subject, refs, real }: {
   const left = rect.left >= width + 16 ? rect.left - width - 6 : Math.min(rect.right + 6, win.innerWidth - width - 8);
   const low = rect.top > win.innerHeight - 220;
   return createPortal(
-    <div className="pointer-events-none fixed z-[120] flex animate-[menu-in_110ms_ease-out] flex-col gap-2 rounded-[10px] border border-subtle bg-card p-3 shadow-2xl"
+    <div className="pointer-events-none fixed z-[120] flex animate-[menu-in_110ms_ease-out] flex-col gap-2 rounded-[8px] border border-subtle bg-card p-3 shadow-2xl"
       style={{ left, width, ...(low ? { bottom: win.innerHeight - rect.bottom } : { top: Math.max(8, rect.top - 8) }) }}>
       {real && (
         <div className="flex items-center gap-2">
