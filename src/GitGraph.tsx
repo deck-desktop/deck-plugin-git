@@ -1053,7 +1053,7 @@ export function GitGraph({ root, onOpenCommit, onConfirm, onRepoChanged, rel, fo
     // into HEAD's lane wherever that is. HEAD outside the current branch filter: no row.
     const head = shown.find((c) => c.refs.some((r) => r === "HEAD" || r.startsWith("HEAD -> ")));
     const withWork = head && hasWork
-      ? [{ hash: WORKTREE, parents: [head.hash], author: "", email: "", date: "", subject: "Uncommitted changes", body: "", refs: [] }, ...shown]
+      ? [{ hash: WORKTREE, parents: [head.hash], author: "", email: "", date: "", subject: "Uncommitted changes", body: "", refs: [], time: 0 }, ...shown]
       : shown;
     const vms = buildViewModels(withWorktreeRows(withWork, homes)); // lanes computed from the FULL set
     // The branch each commit is on, for the ghost label: a branch's name runs down its first-parent

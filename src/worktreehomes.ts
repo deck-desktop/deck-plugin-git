@@ -40,7 +40,7 @@ export function withWorktreeRows(list: GraphCommit[], homes: Map<string, BranchH
     const at = out.findIndex((c) => c.refs.some((r) => r === h.branch || r === `HEAD -> ${h.branch}`));
     if (at < 0) continue;
     const row: GraphCommit = { hash: OTHER_WORK + h.path, parents: [out[at].hash], author: "", email: "", date: "",
-      subject: `Uncommitted changes · ${h.changed} file${h.changed === 1 ? "" : "s"}`, body: "", refs: [] };
+      subject: `Uncommitted changes · ${h.changed} file${h.changed === 1 ? "" : "s"}`, body: "", refs: [], time: 0 };
     out = [...out.slice(0, at), row, ...out.slice(at)];
   }
   return out;
