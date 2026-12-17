@@ -66,7 +66,8 @@ export function useRepo(cwd: string): Repo | null {
     run: async (what) => {
       setBusy(true);
       try { await (what === "fetch" ? gitFetch(root) : what === "pull" ? gitPull(root) : gitPush(root)); }
-      catch (e) { toast(`Could not ${what}: ${String((e as Error)?.message ?? e)}`, "error"); }
+      // A push or pull already said why it failed, in its own card (told, notice.ts); only fetch is quiet.
+      catch (e) { if (what === "fetch") toast(`Could not fetch: ${String((e as Error)?.message ?? e)}`, "error"); }
       finally { setBusy(false); void latest.current(); }
     },
   };
