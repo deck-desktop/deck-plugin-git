@@ -1,8 +1,9 @@
 // The Git plugin's tab on Deck's phone app (the `Mobile` export): one screen at a time, as the phone wants: the graph,
 // then the changes or a commit, then a file's diff, each with a way back; the branches as a sheet over the graph.
-// Designed on the board "Deck mobile", page "Git on the phone". It runs on the PC like the rest of the plugin; Deck
-// mirrors what it draws to the phone and sends the taps back. Where it is kept per pane, so a phone that leaves the
-// tab and comes back finds the same screen.
+// Designed on the board "Deck mobile", page "Git on the phone". It runs on the phone, in a sandboxed frame of Deck's
+// phone app, from this same plugin.js: its bridge calls (the git commands) go to the PC, through this plugin's
+// permissions, so it uses only the bridge, never Deck's terminals, editor or ui. Where it is is kept per pane while the
+// frame lives.
 import { useState } from "react";
 import type { CommitFile, GitStatusRow, GraphCommit } from "../../shim/bridge.js";
 import { MobileGraph } from "./MobileGraph";

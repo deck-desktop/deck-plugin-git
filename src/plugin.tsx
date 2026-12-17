@@ -13,7 +13,8 @@ export { settings } from "./RepoTabs";
 // `paneId`: Deck after 1.12 says which pane, so each Git pane keeps its own place.
 export const PaneView = ({ cwd, paneId }: { cwd: string; paneId?: string }) => <GraphPane cwd={cwd} paneId={paneId} />;
 
-// The same tab on Deck's phone app (Deck 1.26+): one screen at a time, drawn for a finger (mobile/Mobile.tsx).
+// The same tab on Deck's phone app, run on the phone with its git commands relayed to the PC: one screen at a time,
+// drawn for a finger (mobile/Mobile.tsx).
 export { Mobile } from "./mobile/Mobile";
 
 // Defaults only; a rebinding in Settings > Keybindings wins. Search answers whenever a graph is on
