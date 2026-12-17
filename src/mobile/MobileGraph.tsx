@@ -16,8 +16,8 @@ import { MobileBranches } from "./MobileBranches";
 
 /** How much larger than the PC's 28px rows they are drawn: about 45px, a finger's tap. */
 const ZOOM = 1.6, ROW = 28 * ZOOM;
-/** The most lanes drawn: about a quarter of a phone's width. */
-const MAX_LANES = 4;
+/** The most lanes drawn: a branch and a merge into it show whole, and the message keeps most of the row. */
+const MAX_LANES = 3;
 
 /** A commit's branches and tags, as its pills: "HEAD -> main" is main, "tag: v1" is v1. */
 const pills = (refs: string[]) => refs.filter((r) => r !== "HEAD" && !r.endsWith("/HEAD")).map((r) => r.replace(/^HEAD -> /, "").replace(/^tag: /, "tag:"));
@@ -38,9 +38,9 @@ export function MobileGraph() {
       : commits;
     return buildViewModels(rows);
   }, [commits, changes.length]);
-  // As many lanes as the history's first screenfuls use, up to what a phone can give the graph: further lanes (a busy
-  // stretch further down) are cut off, and the message keeps its room.
-  const lanes = useMemo(() => Math.min(MAX_LANES, Math.max(1, ...vms.slice(0, 30).map((v) => Math.max(v.input.length, v.output.length)))), [vms]);
+  // As many lanes as the history uses, up to what a phone can give the graph: lanes past that (a busy stretch) are cut
+  // off, and the message keeps its room.
+  const lanes = useMemo(() => Math.min(MAX_LANES, Math.max(1, ...vms.map((v) => Math.max(v.input.length, v.output.length)))), [vms]);
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
