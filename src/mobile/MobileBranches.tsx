@@ -28,7 +28,8 @@ export function MobileBranches({ onClose }: { onClose: () => void }) {
   const row = "flex w-full items-center gap-3 border-t border-subtle px-4 py-2.5 text-left first:border-t-0";
 
   return (
-    <Sheet title="Branches" onClose={onClose}>
+    <Sheet title="Branches" onClose={onClose} className="max-h-[88%]">
+      <div className="min-h-0 flex-1 overflow-y-auto pb-[max(16px,env(safe-area-inset-bottom))]">
       <div className="mx-3 mt-2 flex h-10 items-center gap-2 rounded-[10px] bg-card px-3">
         <Search size={15} className="text-text-muted" />
         <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Find a branch" className="min-w-0 flex-1 bg-transparent text-[15px] text-text-primary outline-none placeholder:text-text-muted" />
@@ -69,6 +70,7 @@ export function MobileBranches({ onClose }: { onClose: () => void }) {
               className="h-11 min-w-0 flex-1 rounded-[10px] border border-strong bg-app px-3 font-mono text-[14.5px] text-text-primary outline-none" />
             <button disabled={!naming.trim()} className="h-11 shrink-0 rounded-full px-4 text-[14.5px] font-medium text-white disabled:opacity-40" style={{ background: "var(--accent)" }}>Make it</button>
           </form>}
+      </div>
     </Sheet>
   );
 }

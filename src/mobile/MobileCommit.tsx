@@ -64,14 +64,14 @@ export function MobileCommit({ c }: { c: GraphCommit }) {
           ))}
       </Group>
       <Group title="With this commit">
-        <Row icon={<LocateFixed size={19} />} label="Check out" note="This commit, without a branch" onClick={() => void act("check it out", `At ${c.hash.slice(0, 7)}`, () => gitCheckoutDetach(root, c.hash))} />
-        <Row icon={<GitBranch size={19} />} label="New branch here" note="Named next" chevron onClick={() => setNaming("")} />
-        <Row icon={<Undo2 size={19} />} label="Revert" note="A new commit that undoes it" onClick={() => void act("revert it", "Reverted", () => gitRevert(root, c.hash))} />
+        <Row icon={<LocateFixed size={19} />} label="Check out" chevron={false} note="This commit, without a branch" onClick={() => void act("check it out", `At ${c.hash.slice(0, 7)}`, () => gitCheckoutDetach(root, c.hash))} />
+        <Row icon={<GitBranch size={19} />} label="New branch here" note="Named next" onClick={() => setNaming("")} />
+        <Row icon={<Undo2 size={19} />} label="Revert" chevron={false} note="A new commit that undoes it" onClick={() => void act("revert it", "Reverted", () => gitRevert(root, c.hash))} />
       </Group>
       <AnimatePresence>
         {naming !== null && (
           <Sheet title="New branch here" onClose={() => setNaming(null)}>
-            <form className="flex gap-2 px-4 pt-1" onSubmit={(e) => { e.preventDefault(); const n = naming.trim(); if (n) { setNaming(null); void act("make the branch", `Made ${n}`, () => gitBranchAt(root, n, c.hash)); } }}>
+            <form className="flex gap-2 px-4 pt-1 pb-[max(16px,env(safe-area-inset-bottom))]" onSubmit={(e) => { e.preventDefault(); const n = naming.trim(); if (n) { setNaming(null); void act("make the branch", `Made ${n}`, () => gitBranchAt(root, n, c.hash)); } }}>
               <input autoFocus value={naming} onChange={(e) => setNaming(e.target.value)} placeholder="feature/name"
                 className="h-11 min-w-0 flex-1 rounded-[12px] border border-strong bg-app px-3 font-mono text-[15px] text-text-primary outline-none" />
               <Button kind="primary" type="submit" disabled={!naming.trim()}>Make it</Button>
