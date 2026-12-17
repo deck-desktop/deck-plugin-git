@@ -1,13 +1,13 @@
 // What the phone's screens read of a repository, and the few actions on the whole of it (fetch, pull, push): the
 // repository of the tab's folder, its history, its uncommitted files and where its branch is against its remote. Read
 // again whenever the repository moves (watch.ts, the PC graph's watcher) or one of the plugin's own actions says so.
-import { useEffect, useRef, useState } from "react";
+import { createContext, useContext, useEffect, useRef, useState } from "react";
 import { gitInfo, gitLogGraph, gitRepos, gitStatus, type GitInfo, type GitStatusRow, type GraphCommit } from "../../shim/bridge.js";
 import { gitFetch, gitPull, gitPush } from "../git";
 import { GIT_CHANGED } from "../WorkPanel";
 import { useRepoWatch } from "../watch";
 import { projectFolders } from "../folders";
-import { failure } from "../notice";
+import { toast } from "../../shim/mobile.js";
 
 export interface Repo {
   root: string; commits: GraphCommit[]; changes: GitStatusRow[]; info: GitInfo; busy: boolean; error: string;
@@ -66,8 +66,12 @@ export function useRepo(cwd: string): Repo | null {
     run: async (what) => {
       setBusy(true);
       try { await (what === "fetch" ? gitFetch(root) : what === "pull" ? gitPull(root) : gitPush(root)); }
-      catch (e) { failure(`Could not ${what}`, String((e as Error)?.message ?? e)); }
+      catch (e) { toast(`Could not ${what}: ${String((e as Error)?.message ?? e)}`, "error"); }
       finally { setBusy(false); void latest.current(); }
     },
   };
 }
+
+/** The repository the phone's screens read, live: a screen pushed earlier still sees it change. */
+export const RepoContext = createContext<Repo | null>(null);
+export const useRepoNow = () => useContext(RepoContext)!;

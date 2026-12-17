@@ -1,13 +1,13 @@
-// One file's diff on the phone: one column, unified (side by side cannot fit), long lines wrapped so nothing scrolls
-// sideways; the bar at the bottom steps to the previous or next file, and for an uncommitted one stages or unstages
-// it. A file not yet tracked shows whole, as added.
+// One file's diff on the phone (pushed, its name in the app bar): one column, unified (side by side cannot fit), long
+// lines wrapped so nothing scrolls sideways; the bar at the bottom steps to the previous or next file (renaming the
+// screen), and for an uncommitted one stages or unstages it and goes back. A file not yet tracked shows whole, as added.
 import { useEffect, useState } from "react";
 import { ChevronDown, ChevronUp, Minus, Plus } from "lucide-react";
 import { fsRead, gitRun, type CommitFile, type GitStatusRow, type GraphCommit } from "../../shim/bridge.js";
 import { gitStage, gitUnstage } from "../git";
-import { failure } from "../notice";
-import { Bar, dirOf, nameOf } from "./parts";
-import type { Repo } from "./useRepo";
+import { toast, useNav } from "../../shim/mobile.js";
+import { dirOf, nameOf } from "./parts";
+import { useRepoNow } from "./useRepo";
 
 /** What a diff is of: an uncommitted file (of the Changes list) or a file of a commit (of its list). */
 export type DiffOf = { work: GitStatusRow; list: GitStatusRow[] } | { commit: GraphCommit; file: CommitFile; list: CommitFile[] };
@@ -31,8 +31,10 @@ const kind0 = (ls: Line[]) => (ls.length && ls[ls.length - 1].kind === " " && !l
 
 const TONE = { "+": ["rgb(74 222 128 / 0.10)", "#4ade80"], "-": ["rgb(248 113 113 / 0.10)", "#f87171"], " ": ["transparent", "var(--text-muted)"], "@": ["color-mix(in srgb, var(--accent) 9%, transparent)", "var(--accent)"] } as const;
 
-export function MobileDiff({ repo, of, back, onBack, onGo }: { repo: Repo; of: DiffOf; back: string; onBack: () => void; onGo: (next: DiffOf) => void }) {
-  const { root, reload } = repo;
+export function MobileDiff({ of: first }: { of: DiffOf }) {
+  const { root, reload } = useRepoNow(), nav = useNav();
+  const [of, setOf] = useState(first);
+  const onGo = (next: DiffOf) => { setOf(next); nav.title(nameOf("work" in next ? next.work.rel : next.file.rel)); };
   const [lines, setLines] = useState<Line[] | null>(null);
   const rel = "work" in of ? of.work.rel : of.file.rel;
   useEffect(() => {
@@ -65,14 +67,14 @@ export function MobileDiff({ repo, of, back, onBack, onGo }: { repo: Repo; of: D
   };
   const stage = async () => {
     if (!("work" in of)) return;
-    try { await (of.work.staged ? gitUnstage(root, [rel]) : gitStage(root, [rel])); } catch (e) { failure(`Could not ${of.work.staged ? "unstage" : "stage"} it`, String((e as Error)?.message ?? e)); }
+    try { await (of.work.staged ? gitUnstage(root, [rel]) : gitStage(root, [rel])); toast(of.work.staged ? "Unstaged" : "Staged"); }
+    catch (e) { toast(`Could not ${of.work.staged ? "unstage" : "stage"} it: ${String((e as Error)?.message ?? e)}`, "error"); }
     void reload();
-    onBack();
+    nav.back();
   };
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <Bar title={nameOf(rel)} back={back} onBack={onBack} />
       <div className="shrink-0 truncate border-b border-subtle px-4 py-1.5 text-[11.5px] text-text-muted">
         {dirOf(rel) || "the repository's top"}{"work" in of ? (of.work.staged ? " · staged" : " · not staged") : ` · ${of.commit.hash.slice(0, 7)}`}
       </div>
@@ -89,7 +91,7 @@ export function MobileDiff({ repo, of, back, onBack, onGo }: { repo: Repo; of: D
             </div>
           ))}
       </div>
-      <div className="flex shrink-0 items-center gap-2 border-t border-subtle bg-panel px-3 py-2.5">
+      <div className="flex shrink-0 items-center gap-2 border-t border-subtle bg-panel px-3 pb-[max(10px,env(safe-area-inset-bottom))] pt-2.5">
         <button disabled={at <= 0} onClick={() => go(-1)} className="flex h-10 items-center gap-1 rounded-full bg-card px-3.5 text-[13.5px] text-text-secondary disabled:opacity-40"><ChevronUp size={16} />Prev</button>
         <span className="flex-1 text-center text-[12.5px] text-text-muted">{at + 1} of {list.length}</span>
         <button disabled={at >= list.length - 1} onClick={() => go(1)} className="flex h-10 items-center gap-1 rounded-full bg-card px-3.5 text-[13.5px] text-text-secondary disabled:opacity-40">Next<ChevronDown size={16} /></button>

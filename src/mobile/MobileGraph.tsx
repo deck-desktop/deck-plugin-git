@@ -1,24 +1,34 @@
 // The phone's first screen: the branch you are on with fetch, pull and push, then the history as one graph, drawn
 // by the PC graph's own rows (GitGraph.tsx buildViewModels, RowGraph), enlarged for a finger. The uncommitted changes
-// are its first row, as on the PC; a tap opens them, or a commit.
+// are its first row, as on the PC; a tap pushes them, or a commit; the branch chip opens the branches' sheet.
 import { useMemo, useState } from "react";
+import { AnimatePresence } from "framer-motion";
+import { useNav } from "../../shim/mobile.js";
 import { ArrowDown, ArrowUp, ChevronDown, ChevronRight, GitBranch, RefreshCw } from "lucide-react";
 import type { GraphCommit } from "../../shim/bridge.js";
 import { buildViewModels, RowGraph, WORKTREE } from "../GitGraph";
 import { NARROW_LANE } from "../narrow";
 import { ago } from "./parts";
-import type { Repo } from "./useRepo";
+import { useRepoNow } from "./useRepo";
+import { MobileChanges } from "./MobileChanges";
+import { MobileCommit } from "./MobileCommit";
+import { MobileBranches } from "./MobileBranches";
 
 /** How much larger than the PC's 28px rows they are drawn: about 45px, a finger's tap. */
 const ZOOM = 1.6, ROW = 28 * ZOOM;
+/** The most lanes drawn: about a quarter of a phone's width. */
+const MAX_LANES = 4;
 
 /** A commit's branches and tags, as its pills: "HEAD -> main" is main, "tag: v1" is v1. */
 const pills = (refs: string[]) => refs.filter((r) => r !== "HEAD" && !r.endsWith("/HEAD")).map((r) => r.replace(/^HEAD -> /, "").replace(/^tag: /, "tag:"));
 
-export function MobileGraph({ repo, onOpen, onChanges, onBranches }: {
-  repo: Repo; onOpen: (c: GraphCommit) => void; onChanges: () => void; onBranches: () => void;
-}) {
+export function MobileGraph() {
+  const repo = useRepoNow(), nav = useNav();
   const { root, commits, changes, info, busy, run, more } = repo;
+  const [branches, setBranches] = useState(false);
+  const onOpen = (c: GraphCommit) => nav.push(<MobileCommit c={c} />, c.hash.slice(0, 7));
+  const onChanges = () => nav.push(<MobileChanges />, "Changes");
+  const onBranches = () => setBranches(true);
   const [loading, setLoading] = useState(false);
   // The uncommitted row goes on HEAD's lane, as the PC graph puts it.
   const vms = useMemo(() => {
@@ -28,7 +38,9 @@ export function MobileGraph({ repo, onOpen, onChanges, onBranches }: {
       : commits;
     return buildViewModels(rows);
   }, [commits, changes.length]);
-  const lanes = useMemo(() => Math.max(1, ...vms.map((v) => Math.max(v.input.length, v.output.length))), [vms]);
+  // As many lanes as the history's first screenfuls use, up to what a phone can give the graph: further lanes (a busy
+  // stretch further down) are cut off, and the message keeps its room.
+  const lanes = useMemo(() => Math.min(MAX_LANES, Math.max(1, ...vms.slice(0, 30).map((v) => Math.max(v.input.length, v.output.length)))), [vms]);
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
@@ -62,7 +74,7 @@ export function MobileGraph({ repo, onOpen, onChanges, onBranches }: {
             // Rows touch, each exactly the zoomed height, so the lanes run on unbroken from one to the next.
             <button key={c.hash} onClick={() => (work ? onChanges() : onOpen(c))} className="flex w-full items-center pr-3 text-left active:bg-white/5"
               style={{ height: ROW, background: work ? "rgb(251 191 36 / 0.07)" : undefined }}>
-              <span className="shrink-0" style={{ zoom: ZOOM }}><RowGraph root={root} vm={vm} lanes={lanes} lane={NARROW_LANE} card={false} /></span>
+              <span className="shrink-0 overflow-hidden" style={{ zoom: ZOOM, width: (lanes + 1) * NARROW_LANE }}><RowGraph root={root} vm={vm} lanes={lanes} lane={NARROW_LANE} card={false} /></span>
               <span className="ml-1 min-w-0 flex-1">
                 {refs.length > 0 && (
                   <span className="flex gap-1 overflow-hidden">
@@ -84,6 +96,7 @@ export function MobileGraph({ repo, onOpen, onChanges, onBranches }: {
         })}
         {loading && <p className="px-4 py-3 text-[13px] text-text-muted">Reading more…</p>}
       </div>
+      <AnimatePresence>{branches && <MobileBranches onClose={() => setBranches(false)} />}</AnimatePresence>
     </div>
   );
 }

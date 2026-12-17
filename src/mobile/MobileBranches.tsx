@@ -1,15 +1,15 @@
-// The branches, as a sheet the branch chip opens on the phone: a search, the ones on this PC (a tap checks it out),
+// The branches, as the kit's sheet the branch chip opens on the phone: a search, the ones on this PC (a tap checks it out),
 // the remote ones (a tap checks out a local branch tracking it), and a new branch from where you are.
 import { useEffect, useState } from "react";
 import { Check, Cloud, GitBranch, Plus, Search } from "lucide-react";
 import { gitRefs, type GitRef } from "../../shim/bridge.js";
 import { gitCheckout, gitCheckoutNew, gitCheckoutTrack } from "../git";
-import { failure } from "../notice";
-import { Sheet, ago } from "./parts";
-import type { Repo } from "./useRepo";
+import { Sheet, toast } from "../../shim/mobile.js";
+import { ago } from "./parts";
+import { useRepoNow } from "./useRepo";
 
-export function MobileBranches({ repo, onClose }: { repo: Repo; onClose: () => void }) {
-  const { root, info, reload } = repo;
+export function MobileBranches({ onClose }: { onClose: () => void }) {
+  const { root, info, reload } = useRepoNow();
   const [refs, setRefs] = useState<GitRef[] | null>(null);
   const [q, setQ] = useState("");
   const [naming, setNaming] = useState<string | null>(null);
@@ -20,7 +20,7 @@ export function MobileBranches({ repo, onClose }: { repo: Repo; onClose: () => v
   }, [root]);
   const act = async (what: string, run: () => Promise<unknown>) => {
     onClose();
-    try { await run(); } catch (e) { failure(`Could not ${what}`, String((e as Error)?.message ?? e)); } finally { void reload(); }
+    try { await run(); } catch (e) { toast(`Could not ${what}: ${String((e as Error)?.message ?? e)}`, "error"); } finally { void reload(); }
   };
   const match = (r: GitRef) => r.name.toLowerCase().includes(q.trim().toLowerCase());
   const local = (refs ?? []).filter((r) => r.kind === "local" && match(r)).sort((a, b) => Number(b.current) - Number(a.current) || b.time - a.time);
