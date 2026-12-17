@@ -3,7 +3,7 @@
 // again whenever the repository moves (watch.ts, the PC graph's watcher) or one of the plugin's own actions says so.
 import { createContext, useContext, useEffect, useRef, useState } from "react";
 import { gitInfo, gitLogGraph, gitRepos, gitStatus, type GitInfo, type GitStatusRow, type GraphCommit } from "../../shim/bridge.js";
-import { gitFetch, gitPull, gitPush } from "../git";
+import { gitFetch, gitPull, gitPullRebase, gitPush } from "../git";
 import { GIT_CHANGED } from "../WorkPanel";
 import { useRepoWatch } from "../watch";
 import { projectFolders } from "../folders";
@@ -13,7 +13,7 @@ export interface Repo {
   root: string; commits: GraphCommit[]; changes: GitStatusRow[]; info: GitInfo; busy: boolean; error: string;
   /** Read it all again. */ reload: () => Promise<void>;
   /** The next page of history. */ more: () => Promise<void>;
-  run: (what: "fetch" | "pull" | "push") => Promise<void>;
+  run: (what: "fetch" | "pull" | "rebase" | "push") => Promise<void>;
 }
 
 const NONE: GitInfo = { branch: "", has_remote: false, ahead: 0, behind: 0 };
@@ -65,7 +65,7 @@ export function useRepo(cwd: string): Repo | null {
     },
     run: async (what) => {
       setBusy(true);
-      try { await (what === "fetch" ? gitFetch(root) : what === "pull" ? gitPull(root) : gitPush(root)); }
+      try { await (what === "fetch" ? gitFetch(root) : what === "pull" ? gitPull(root) : what === "rebase" ? gitPullRebase(root) : gitPush(root)); }
       // A push or pull already said why it failed, in its own card (told, notice.ts); only fetch is quiet.
       catch (e) { if (what === "fetch") toast(`Could not fetch: ${String((e as Error)?.message ?? e)}`, "error"); }
       finally { setBusy(false); void latest.current(); }

@@ -3,7 +3,7 @@
 // are its first row, as on the PC; a tap pushes them, or a commit; the branch chip opens the branches' sheet.
 import { useMemo, useState } from "react";
 import { AnimatePresence } from "framer-motion";
-import { useNav } from "../../shim/mobile.js";
+import { Button, Sheet, useNav } from "../../shim/mobile.js";
 import { ArrowDown, ArrowUp, ChevronDown, ChevronRight, GitBranch, RefreshCw } from "lucide-react";
 import type { GraphCommit } from "../../shim/bridge.js";
 import { buildViewModels, RowGraph, WORKTREE } from "../GitGraph";
@@ -26,6 +26,8 @@ export function MobileGraph() {
   const repo = useRepoNow(), nav = useNav();
   const { root, commits, changes, info, busy, run, more } = repo;
   const [branches, setBranches] = useState(false);
+  // Both sides moved: a fast-forward pull cannot work, so pull asks before rebasing.
+  const [diverged, setDiverged] = useState(false);
   const onOpen = (c: GraphCommit) => nav.push(<MobileCommit c={c} />, c.hash.slice(0, 7));
   const onChanges = () => nav.push(<MobileChanges />, "Changes");
   const onBranches = () => setBranches(true);
@@ -51,7 +53,7 @@ export function MobileGraph() {
           <span className="truncate font-mono text-[13px] text-text-primary">{info.branch || "detached"}</span>
           <ChevronDown size={15} className="ml-auto shrink-0 text-text-muted" />
         </button>
-        <button onClick={() => run("pull")} disabled={busy} className="flex h-9 shrink-0 items-center gap-1 rounded-full bg-card px-3 text-[13px] text-text-secondary disabled:opacity-40">
+        <button onClick={() => (info.ahead && info.behind ? setDiverged(true) : void run("pull"))} disabled={busy} className="flex h-9 shrink-0 items-center gap-1 rounded-full bg-card px-3 text-[13px] text-text-secondary disabled:opacity-40">
           <ArrowDown size={14} />{info.behind || ""}
         </button>
         <button onClick={() => run("push")} disabled={busy} className="flex h-9 shrink-0 items-center gap-1 rounded-full px-3 text-[13px] text-white disabled:opacity-40"
@@ -97,6 +99,20 @@ export function MobileGraph() {
         {loading && <p className="px-4 py-3 text-[13px] text-text-muted">Reading more…</p>}
       </div>
       <AnimatePresence>{branches && <MobileBranches onClose={() => setBranches(false)} />}</AnimatePresence>
+      <AnimatePresence>
+        {diverged && (
+          <Sheet title="Both sides have new commits" onClose={() => setDiverged(false)}>
+            <p className="px-4 pb-3 text-[14px] leading-[1.5] text-text-secondary">
+              {info.branch || "This branch"} has {info.ahead} commit{info.ahead === 1 ? "" : "s"} the remote does not, and the remote has {info.behind} it does not.
+              Rebasing puts yours on top of the remote's, then you can push.
+            </p>
+            <div className="flex gap-2 px-4 pb-[max(16px,env(safe-area-inset-bottom))]">
+              <Button onClick={() => setDiverged(false)} className="flex-1">Cancel</Button>
+              <Button kind="primary" onClick={() => { setDiverged(false); void run("rebase"); }} className="flex-1">Rebase and pull</Button>
+            </div>
+          </Sheet>
+        )}
+      </AnimatePresence>
     </div>
   );
 }
