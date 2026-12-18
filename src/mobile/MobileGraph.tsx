@@ -16,8 +16,11 @@ import { MobileBranches } from "./MobileBranches";
 
 /** How much larger than the PC's 28px rows they are drawn: about 45px, a finger's tap. */
 const ZOOM = 1.6, ROW = 28 * ZOOM;
-/** The most lanes drawn: a branch and a merge into it show whole, and the message keeps most of the row. */
-const MAX_LANES = 3;
+/** The most lanes drawn: enough for a few branches merging at once (a release merging its features), with the
+ *  message still keeping over half the row. A lane past it is cut off at the graph's edge. */
+const MAX_LANES = 6;
+/** How many rows either side a row's graph width follows. */
+const NEAR = 4;
 
 /** A commit's branches and tags, as its pills: "HEAD -> main" is main, "tag: v1" is v1. */
 const pills = (refs: string[]) => refs.filter((r) => r !== "HEAD" && !r.endsWith("/HEAD")).map((r) => r.replace(/^HEAD -> /, "").replace(/^tag: /, "tag:"));
@@ -40,9 +43,13 @@ export function MobileGraph() {
       : commits;
     return buildViewModels(rows);
   }, [commits, changes.length]);
-  // As many lanes as the history uses, up to what a phone can give the graph: lanes past that (a busy stretch) are cut
-  // off, and the message keeps its room.
-  const lanes = useMemo(() => Math.min(MAX_LANES, Math.max(1, ...vms.map((v) => Math.max(v.input.length, v.output.length)))), [vms]);
+  // Each row's graph as wide as the lanes near it use (every line crossing a row is one of its own lanes, so nothing is
+  // cut), up to what a phone can give the graph: a quiet stretch of one branch leaves the message most of the row, and
+  // the width eases over a few rows around a busy stretch rather than jumping at each row.
+  const widths = useMemo(() => {
+    const own = vms.map((v) => Math.max(1, v.input.length, v.output.length));
+    return own.map((_, i) => Math.min(MAX_LANES, Math.max(...own.slice(Math.max(0, i - NEAR), i + NEAR + 1))));
+  }, [vms]);
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
@@ -70,7 +77,8 @@ export function MobileGraph() {
           if (!loading && el.scrollTop + el.clientHeight > el.scrollHeight - 400) { setLoading(true); void more().finally(() => setLoading(false)); }
         }}>
         {!commits.length && <p className="px-4 py-4 text-[14px] text-text-muted">{busy ? "Reading the history…" : "No commits here yet."}</p>}
-        {vms.map((vm) => {
+        {vms.map((vm, i) => {
+          const lanes = widths[i];
           const c = vm.commit, work = c.hash === WORKTREE, refs = work ? [] : pills(c.refs);
           return (
             // Rows touch, each exactly the zoomed height, so the lanes run on unbroken from one to the next.
