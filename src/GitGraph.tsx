@@ -128,7 +128,7 @@ const PR_COLOR: Record<PrState, string> = { passing: "#3fb950", failing: "#f8514
 
 
 interface Lane { id: string; color: string }
-interface RowVM {
+export interface RowVM {
   commit: GraphCommit;
   input: Lane[];   // swimlanes entering this row (from the row above)
   output: Lane[];  // swimlanes leaving to the row below
@@ -139,7 +139,7 @@ interface RowVM {
 // Port of toISCMHistoryItemViewModelArray (the model half; no ref-color map / incoming-
 // outgoing). Each row's input = previous output; the lane matching the commit becomes its
 // first parent (keeping color); extra parents open new lanes with cycled colors.
-function buildViewModels(commits: GraphCommit[]): RowVM[] {
+export function buildViewModels(commits: GraphCommit[]): RowVM[] {
   let colorIndex = -1;
   const vms: RowVM[] = [];
   for (const commit of commits) {
@@ -174,7 +174,7 @@ function buildViewModels(commits: GraphCommit[]): RowVM[] {
  * `link` draws the line from the ref column's pill to this commit's node. `hover` is the ghost
  * label's line, shown only while the row is hovered, as the ghost label itself is.
  */
-function RowGraph({ root, vm, lanes, link, reach, lane, card }: { root: string; vm: RowVM; lanes: number; link?: "on" | "faint" | "hover"; reach?: boolean; lane: number; card: boolean }) {
+export function RowGraph({ root, vm, lanes, link, reach, lane, card }: { root: string; vm: RowVM; lanes: number; link?: "on" | "faint" | "hover"; reach?: boolean; lane: number; card: boolean }) {
   // The space between lanes: the module's W in the wide rows, closer in the narrow ones.
   const W = lane;
   const { input, output, circle, circleColor } = vm;
