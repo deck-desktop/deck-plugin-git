@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- The graph is ordered by commit date, which puts a freshly rebased branch at the top, as GitLab's
+  graph does. **Order commits by** in the plugin's settings brings back author date.
+
 ## 1.12.0 (2026-12-12)
 
 - The commit box shows who the commit is made as, from Deck's Git identities, and lets another identity be chosen for the repository. Needs Deck 1.24.0.

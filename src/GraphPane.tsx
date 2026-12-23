@@ -32,8 +32,9 @@ import { stackPanel, treeOrder } from "./narrow";
 import { ConfirmDialog, type ConfirmState } from "../shim/ui.js";
 import { useResize } from "../shim/ui.js";
 import { useEditorSettings } from "../shim/ui.js";
+import { logGraph } from "./log";
 import { themeById, useIconThemesVersion } from "../shim/ui.js";
-import { gitCommitFiles, gitLogGraph, gitRepos, gitFileBytes, type CommitFile, type GraphCommit, type GitStatusRow } from "../shim/bridge.js";
+import { gitCommitFiles, gitRepos, gitFileBytes, type CommitFile, type GraphCommit, type GitStatusRow } from "../shim/bridge.js";
 import { failedDialog, FIX_STARTED } from "./ErrorText";
 
 /** `media`: an image, video, audio file or font, shown through the media viewer, not as text. */
@@ -159,7 +160,7 @@ export default function GraphPane({ cwd, paneId }: { cwd: string; paneId?: strin
     setBusy(true);
     const [files, theLog] = await Promise.all([
       gitCommitFiles(inRepo, hash).catch((e) => { console.warn("[git] commit files load failed", e); return [] as CommitFile[]; }),
-      log ? Promise.resolve(log) : gitLogGraph(inRepo, 0).catch((e) => { console.warn("[git] log load failed", e); return [] as GraphCommit[]; }),
+      log ? Promise.resolve(log) : logGraph(inRepo).catch((e) => { console.warn("[git] log load failed", e); return [] as GraphCommit[]; }),
     ]);
     setCommit({ hash, files, log: theLog, meta: theLog.find((c) => c.hash === hash) ?? null });
     setBusy(false);

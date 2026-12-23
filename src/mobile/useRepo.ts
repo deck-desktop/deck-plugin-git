@@ -2,8 +2,9 @@
 // repository of the tab's folder, its history, its uncommitted files and where its branch is against its remote. Read
 // again whenever the repository moves (watch.ts, the PC graph's watcher) or one of the plugin's own actions says so.
 import { createContext, useContext, useEffect, useRef, useState } from "react";
-import { gitInfo, gitLogGraph, gitRepos, gitStatus, type GitInfo, type GitStatusRow, type GraphCommit } from "../../shim/bridge.js";
+import { gitInfo, gitRepos, gitStatus, type GitInfo, type GitStatusRow, type GraphCommit } from "../../shim/bridge.js";
 import { gitFetch, gitPull, gitPullRebase, gitPush } from "../git";
+import { logGraph, nextLogPage } from "../log";
 import { GIT_CHANGED } from "../WorkPanel";
 import { useRepoWatch } from "../watch";
 import { projectFolders } from "../folders";
@@ -36,7 +37,7 @@ export function useRepo(cwd: string): Repo | null {
   const reload = async () => {
     if (!root) return;
     const [c, s, i] = await Promise.all([
-      gitLogGraph(root, 0).catch((e) => { console.warn("[git] reading the history failed", e); return null; }),
+      logGraph(root).catch((e) => { console.warn("[git] reading the history failed", e); return null; }),
       gitStatus(root).catch(() => null), // between two git commands: the next read has it
       gitInfo(root).catch(() => null),
     ]);
@@ -60,7 +61,7 @@ export function useRepo(cwd: string): Repo | null {
   return {
     root, commits, changes, info, busy, error, reload,
     more: async () => {
-      const next = await gitLogGraph(root, commits.length).catch(() => []);
+      const next = await nextLogPage(root, commits).catch(() => []);
       if (next.length) setCommits((c) => [...c, ...next]);
     },
     run: async (what) => {
