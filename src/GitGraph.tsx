@@ -4,7 +4,7 @@ import {
   ArrowDownToLine, ArrowUpFromLine, GitBranchPlus, GitPullRequestCreate, Archive, ArchiveRestore, LogIn, Pencil, Search, X, Laptop, Cloud, GitPullRequest, History, FolderGit2,
 } from "lucide-react";
 import {
-  gitLogGraph, gitRefs, openExternal, gitStatus, gitFileBytes, fsReadBytes, type GraphCommit, type CommitFile, type GitRef,
+  gitRefs, openExternal, gitStatus, gitFileBytes, fsReadBytes, type GraphCommit, type CommitFile, type GitRef,
 } from "../shim/bridge.js";
 import { gitCheckout, gitCheckoutTrack, gitCheckoutNew, gitCheckoutDetach, gitBranchAt, gitRevert, gitCherryPick, gitResetTo, gitTag, gitMergeAs, gitContinueOp, gitBranchDelete, gitBranchDeleteRemote, gitTagDelete, gitTagPush, gitTagDeleteRemote, gitPushBranch, gitRemotes, gitPendingOp, gitAbortOp, gitFetch, gitBranchRename, gitRebase, gitPull, gitPullRebase, gitPush, gitStash, gitStashPop, gitHead, gitStashApply, gitStashDrop, gitStashClear } from "./git";
 import { ContextMenu, type MenuEntry } from "../shim/ui.js";
@@ -23,6 +23,8 @@ import { AvatarNode, useHoverCard } from "./avatar";
 import { NARROW_LANE, rowLayout, shortDate, when } from "./narrow";
 import { PeekCard } from "./PeekCard";
 import { fetchOnOpenDue } from "./fetchopen";
+import { logGraph, nextLogPage, orderChanged } from "./log";
+import { listen } from "../shim/event.js";
 import { OverflowBar, type BarItem } from "./OverflowBar";
 import { decodeText } from "../shim/ui.js";
 import { ErrorText, failedDialog } from "./ErrorText";
@@ -311,7 +313,7 @@ export function GitGraph({ root, onOpenCommit, onConfirm, onRepoChanged, rel, fo
   useEffect(() => {
     if (saved) return; // already loaded — keep the cached commits + selection
     setLoading(true);
-    gitLogGraph(root, 0, rel, picked).then((c) => { setCommits(c); setLoading(false); }).catch(() => { setCommits([]); setLoading(false); });
+    logGraph(root, rel, picked).then((c) => { setCommits(c); setLoading(false); }).catch(() => { setCommits([]); setLoading(false); });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [root, rel]);
 
@@ -327,7 +329,7 @@ export function GitGraph({ root, onOpenCommit, onConfirm, onRepoChanged, rel, fo
     setPickedState(next);
     persist({ picked: next });
     setLoading(true);
-    const c = await gitLogGraph(root, 0, rel, next).catch(() => []);
+    const c = await logGraph(root, rel, next).catch(() => []);
     setCommits(c);
     setLoading(false);
   };
@@ -352,7 +354,7 @@ export function GitGraph({ root, onOpenCommit, onConfirm, onRepoChanged, rel, fo
     // A merge or rebase can be started, finished or abandoned outside Deck (a terminal), so the
     // conflict banner is re-checked on every reload, not only after the graph's own actions.
     void checkPending();
-    const c = await gitLogGraph(root, 0, rel, picked).catch(() => null);
+    const c = await logGraph(root, rel, picked).catch(() => null);
     if (c) setCommits(c);
   };
   // The uncommitted row's panel staged or committed: re-read. Through a ref, so the listener is
@@ -364,6 +366,14 @@ export function GitGraph({ root, onOpenCommit, onConfirm, onRepoChanged, rel, fo
     window.addEventListener(GIT_CHANGED, on);
     return () => window.removeEventListener(GIT_CHANGED, on);
   }, [root]);
+  // The order of commits was changed in Settings, now or while this graph was not on screen.
+  const syncOrderRef = useRef(() => {});
+  syncOrderRef.current = () => void orderChanged(commits).then((c) => { if (c) void reloadRef.current(); });
+  useEffect(() => {
+    syncOrderRef.current();
+    const un = listen<string[]>("config-changed", (e) => { if (e.payload.includes("settings")) syncOrderRef.current(); });
+    return () => { void un.then((f) => f()); };
+  }, [root, rel]);
 
   // Git run outside Deck (a checkout, commit or pull in a terminal) fires nothing here, and a
   // graph shown again comes from the cache. So whenever it may be looked at again — shown from the
@@ -435,7 +445,7 @@ export function GitGraph({ root, onOpenCommit, onConfirm, onRepoChanged, rel, fo
 
   const loadMore = async () => {
     setMore(true);
-    const next = await gitLogGraph(root, commits.length, rel, picked).catch(() => []);
+    const next = await nextLogPage(root, commits, rel, picked).catch(() => []);
     setCommits([...commits, ...next]); setMore(false);
   };
 

@@ -30,8 +30,9 @@ a pane. Open it from the **+** beside your tabs and choose **Git**.
   up.
 
 A folder with several repositories gets a tab for each (drag to reorder, close, bring back from
-the **+**), or a dropdown: **Repositories in one folder** in the plugin's settings. The graph's
-keys can be changed in Settings > Keybindings. Clicking the commit hash in the Editor's status bar
+the **+**), or a dropdown: **Repositories in one folder** in the plugin's settings. **Order
+commits by** there puts them by commit date, which brings a freshly rebased branch to the top, or
+by author date. The graph's keys can be changed in Settings > Keybindings. Clicking the commit hash in the Editor's status bar
 opens this tab on that commit, and "Open File" opens a file in Deck's Editor.
 
 Everything it shows is read from your repositories. It keeps only its setting and the repository
