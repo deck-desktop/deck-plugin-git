@@ -4,6 +4,8 @@
 
 - The graph is ordered by commit date, which puts a freshly rebased branch at the top, as GitLab's
   graph does. **Order commits by** in the plugin's settings brings back author date.
+- Fetching brings every tag, so commits held only by a tag, such as a release merged outside every
+  branch, show in the graph.
 
 ## 1.12.0 (2026-12-12)
 

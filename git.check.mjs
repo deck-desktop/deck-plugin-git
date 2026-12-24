@@ -166,6 +166,15 @@ try {
   assert.deepEqual(notes().map((n) => n.split(" | ")[0]), ["Pushing main…", "Pushed main"]);
   await g.gitPull(dir);
   assert.deepEqual(notes().map((n) => n.split(" | ")[0]), ["Pulling main…", "main is up to date"]);
+  // A tag on a commit no branch holds is fetched too, and a tag moved on the remote does not fail the fetch.
+  const only = sh("commit-tree", "HEAD^{tree}", "-p", "HEAD", "-m", "release only");
+  sh("tag", "moved"); sh("push", "-q", "origin", `${only}:refs/tags/release`, `${only}:refs/tags/moved`);
+  const warn = console.warn, warned = [];
+  console.warn = (...a) => warned.push(a.join(" "));
+  try { await g.gitFetch(dir); } finally { console.warn = warn; }
+  assert.equal(sh("log", "-1", "--format=%s", "release"), "release only");
+  assert.equal(sh("rev-parse", "moved"), sh("rev-parse", "main"), "the local tag is left as it was");
+  assert.match(warned.join(), /fetching tags failed/);
 } finally {
   rmSync(dir, { recursive: true, force: true });
   rmSync(bare, { recursive: true, force: true });

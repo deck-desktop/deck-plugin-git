@@ -99,8 +99,13 @@ async function pull(dir: string, args: string[]): Promise<string> {
 }
 export const gitPull = (dir: string) => pull(dir, ["pull", "--ff-only"]);
 export const gitPullRebase = (dir: string) => pull(dir, ["pull", "--rebase"]);
-/** Quiet: the refresh button's, run on every press. */
-export const gitFetch = (dir: string) => gitRun(dir, ["fetch", "--prune"]);
+/** Quiet: the refresh button's, run on every press. Then every tag: a plain fetch leaves out one whose commits are on
+ *  no branch, such as a release merged only for its tag. Apart, since git fails that fetch over a tag that was moved on
+ *  the remote (it keeps the local one), and the rest arrived all the same. */
+export async function gitFetch(dir: string): Promise<void> {
+  await gitRun(dir, ["fetch", "--prune"]);
+  await gitRun(dir, ["fetch", "--tags"]).catch((e) => console.warn("[git] fetching tags failed", e));
+}
 export const gitPushBranch = (dir: string, remote: string, name: string) =>
   told(() => gitRun(dir, ["push", "-u", remote, name]), () => said(dir, `Pushed ${name} to ${remote}`), said(dir, `Pushing ${name}…`));
 export const gitRemotes = (dir: string) => gitRun(dir, ["remote"]).then(lines, () => [] as string[]);
