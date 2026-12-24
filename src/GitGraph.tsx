@@ -6,7 +6,7 @@ import {
 import {
   gitRefs, openExternal, gitStatus, gitFileBytes, fsReadBytes, type GraphCommit, type CommitFile, type GitRef,
 } from "../shim/bridge.js";
-import { gitCheckout, gitCheckoutTrack, gitCheckoutNew, gitCheckoutDetach, gitBranchAt, gitRevert, gitCherryPick, gitResetTo, gitTag, gitMergeAs, gitContinueOp, gitBranchDelete, gitBranchDeleteRemote, gitTagDelete, gitTagPush, gitTagDeleteRemote, gitPushBranch, gitRemotes, gitPendingOp, gitAbortOp, gitFetch, gitBranchRename, gitRebase, gitPull, gitPullRebase, gitPush, gitStash, gitStashPop, gitHead, gitStashApply, gitStashDrop, gitStashClear } from "./git";
+import { gitCheckout, gitCheckoutTrack, gitCheckoutNew, gitCheckoutDetach, gitBranchAt, gitRevert, gitCherryPick, gitResetTo, gitTag, gitMergeAs, gitContinueOp, gitBranchDelete, gitBranchDeleteRemote, gitTagDelete, gitTagPush, gitTagDeleteRemote, gitPushBranch, gitRemotes, gitPendingOp, gitAbortOp, gitFetch, gitBranchRename, gitRebase, gitPull, gitPullRebase, gitPush, gitPushForce, gitStash, gitStashTip, gitStashPop, gitHead, gitStashApply, gitStashDrop, gitStashClear } from "./git";
 import { ContextMenu, type MenuEntry } from "../shim/ui.js";
 import { NamePrompt, type NamePromptState } from "../shim/ui.js";
 import { useResize } from "../shim/ui.js";
@@ -23,7 +23,8 @@ import { AvatarNode, useHoverCard } from "./avatar";
 import { NARROW_LANE, rowLayout, shortDate, when } from "./narrow";
 import { PeekCard } from "./PeekCard";
 import { fetchOnOpenDue } from "./fetchopen";
-import { logGraph, nextLogPage, orderChanged } from "./log";
+import { hasMore, liveRefs, logGraph, nextLogPage, orderChanged } from "./log";
+import { countTitle, Counted, ForceBody, forceable, useSync } from "./sync";
 import { listen } from "../shim/event.js";
 import { OverflowBar, type BarItem } from "./OverflowBar";
 import { decodeText } from "../shim/ui.js";
@@ -61,8 +62,6 @@ function setOnScreen(open: () => void, shown: boolean) {
 // VS Code scmGraph swimlane constants + palette (ported from scmHistory.ts).
 // W is wide enough for an avatar node (r = 7) to sit in a lane without touching its neighbour.
 const W = 16, H = 28, R = 5;
-/** Commits per page — must match `-n` in log_graph_sync (fsedit.rs). */
-const PAGE = 2000;
 // Width of the ref column left of the graph. Fixed, so the graph and every subject start at the
 // same x on every row; a commit with more tags than fit scrolls them rather than widening.
 // Width of the ref column left of the graph, dragged by the divider between them. Per machine
@@ -317,15 +316,15 @@ export function GitGraph({ root, onOpenCommit, onConfirm, onRepoChanged, rel, fo
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [root, rel]);
 
-  // Refs for the filter menu, read once the menu is first opened rather than on mount: a graph
-  // that is never filtered should not pay for a second git call.
+  // Refs for the filter menu, read each time it opens, since branches come and go; the last list
+  // shows meanwhile. Not on mount: a graph that is never filtered should not pay for a git call.
   useEffect(() => {
-    if (!branchMenu || refs) return;
-    void gitRefs(root).then(setRefs).catch(() => setRefs([]));
-  }, [branchMenu, refs, root]);
+    if (branchMenu) void gitRefs(root).then(setRefs).catch(() => setRefs((r) => r ?? []));
+  }, [branchMenu, root]);
 
   /** Re-walk the log with a new ref selection. Empty selection = the whole repo again. */
-  const applyFilter = async (next: string[]) => {
+  const applyFilter = async (want: string[]) => {
+    const next = await liveRefs(root, want);
     setPickedState(next);
     persist({ picked: next });
     setLoading(true);
@@ -354,7 +353,10 @@ export function GitGraph({ root, onOpenCommit, onConfirm, onRepoChanged, rel, fo
     // A merge or rebase can be started, finished or abandoned outside Deck (a terminal), so the
     // conflict banner is re-checked on every reload, not only after the graph's own actions.
     void checkPending();
-    const c = await logGraph(root, rel, picked).catch(() => null);
+    // A branch in the filter may have been deleted since: the rest of the filter stands, or none.
+    const live = await liveRefs(root, picked);
+    if (live.length < picked.length) { setPickedState(live); persist({ picked: live }); }
+    const c = await logGraph(root, rel, live, commits).catch((e) => { console.warn("[git] log load failed", e); return null; });
     if (c) setCommits(c);
   };
   // The uncommitted row's panel staged or committed: re-read. Through a ref, so the listener is
@@ -994,8 +996,15 @@ export function GitGraph({ root, onOpenCommit, onConfirm, onRepoChanged, rel, fo
     await act(fn, failed, undo);
     setNet("");
   };
-  // A branch never pushed gets an upstream set by gitPush.
-  const push = () => network("push", () => gitPush(root), "Push failed.");
+  const sync = useSync(root, commits);
+  // A branch never pushed gets an upstream set by gitPush. One rewritten since its last push is
+  // refused, and asks whether to force it, naming what that replaces.
+  const push = () => network("push", () => gitPush(root).catch(async (e) => {
+    const lost = await forceable(root, e).catch(() => null);
+    if (!lost) throw e;
+    ask({ title: `Force push ${currentBranch() || "this branch"}?`, body: <ForceBody lost={lost} />, confirmLabel: "Force push", danger: true,
+      run: () => void network("push", () => gitPushForce(root), "Force push failed.") });
+  }), "Push failed.");
   const pullItems = (): MenuEntry[] => [
     { label: "Pull", subLabel: "Fast-forward only", icon: ArrowDownToLine, onClick: () => void network("pull", () => gitPull(root), "Pull failed.", rewind("pull")) },
     { label: "Pull with rebase", subLabel: "Replays your local commits on top", onClick: () => void network("pull", () => gitPullRebase(root), "Pull failed.", rewind("pull")) },
@@ -1003,8 +1012,20 @@ export function GitGraph({ root, onOpenCommit, onConfirm, onRepoChanged, rel, fo
     { label: "Fetch all", icon: RefreshCw, onClick: () => void refresh() },
   ];
   // The Stash button's menu: the kinds Source Control offered, and clearing the list.
-  const stashAs = (kind: "" | "untracked" | "staged", message = "") =>
-    void act(() => gitStash(root, kind, message), "Stash failed.", () => ({ label: "stash", run: () => gitStashPop(root) }));
+  // Undone only when one was made (tracked changes only, with none tracked, makes none) and is still
+  // the latest: a pop takes whichever is.
+  const stashAs = (kind: "" | "untracked" | "staged", message = "") => {
+    let made = "";
+    void act(async () => {
+      const was = await gitStashTip(root);
+      await gitStash(root, kind, message);
+      const now = await gitStashTip(root);
+      if (now !== was) made = now;
+    }, "Stash failed.", () => (made ? { label: "stash", run: async () => {
+      if (await gitStashTip(root) !== made) throw "The stash list has changed since. Pop the one you want from its row in the graph.";
+      return gitStashPop(root);
+    } } : null));
+  };
   const stashItems = (): MenuEntry[] => [
     { label: "Stash", subLabel: "Tracked changes", icon: Archive, disabled: !changes.length, onClick: () => stashAs("") },
     { label: "Stash, including untracked", disabled: !changes.length, onClick: () => stashAs("untracked") },
@@ -1027,10 +1048,11 @@ export function GitGraph({ root, onOpenCommit, onConfirm, onRepoChanged, rel, fo
   });
   // Labels drop in a narrow pane, leaving the icons and their tooltips.
   const toolBtn = (label: string, icon: React.ReactNode, onClick: (e: React.MouseEvent<HTMLButtonElement>) => void,
-    o: { disabled?: boolean; title?: string } = {}) => (
+    o: { disabled?: boolean; title?: string; count?: number } = {}) => (
     <button title={o.title ?? label} disabled={o.disabled} onClick={onClick}
       className="flex h-7 shrink-0 items-center gap-1.5 rounded-[8px] px-2 text-[12px] text-text-secondary transition-colors hover:bg-white/5 hover:text-text-primary disabled:opacity-40 disabled:hover:bg-transparent">
       {icon}{(!listW || listW >= 480) && <span>{label}</span>}
+      {!!o.count && <span className="text-[11px] font-semibold tabular-nums text-[var(--accent)]">{o.count}</span>}
     </button>
   );
   // Closing the search clears it, so nothing stays dimmed by a query no longer on screen.
@@ -1273,8 +1295,8 @@ export function GitGraph({ root, onOpenCommit, onConfirm, onRepoChanged, rel, fo
   const spin = <Loader2 size={14} className="animate-spin" />;
   const bar: BarItem[] = [
     ...(!rel ? [
-      { label: "Pull", main: true, icon: ArrowDownToLine, face: net === "pull" ? spin : undefined, disabled: !!net, run: (r: DOMRect) => setPullMenu({ x: r.left, y: r.bottom + 4 }) },
-      { label: "Push", main: true, icon: ArrowUpFromLine, face: net === "push" ? spin : undefined, disabled: !!net, run: () => void push() },
+      { label: "Pull", main: true, title: countTitle("Pull", sync.behind, "to get"), icon: ArrowDownToLine, face: net === "pull" ? spin : sync.behind ? <Counted icon={<ArrowDownToLine size={14} />} n={sync.behind} /> : undefined, disabled: !!net, run: (r: DOMRect) => setPullMenu({ x: r.left, y: r.bottom + 4 }) },
+      { label: "Push", main: true, title: countTitle("Push", sync.ahead, "to send"), icon: ArrowUpFromLine, face: net === "push" ? spin : sync.ahead ? <Counted icon={<ArrowUpFromLine size={14} />} n={sync.ahead} /> : undefined, disabled: !!net, run: () => void push() },
     ] : []),
     { label: "Search", main: true, title: `Search (message, author, hash) — ${formatChord(chordFor("plugin:git:search"))}`, icon: Search,
       style: searchOpen ? toggledOn : undefined, run: () => (searchOpen ? closeSearch() : openSearch()) },
@@ -1318,12 +1340,12 @@ export function GitGraph({ root, onOpenCommit, onConfirm, onRepoChanged, rel, fo
             {toolBtn("Undo", <Undo2 size={14} />, () => void runUndo(),
               { disabled: !undo || !!net, title: undo ? `Undo ${undo.label} (Ctrl+Z)` : "Nothing to undo" })}
             {toolBtn("Pull", net === "pull" ? <Loader2 size={14} className="animate-spin" /> : <ArrowDownToLine size={14} />,
-              (e) => { const r = e.currentTarget.getBoundingClientRect(); setPullMenu({ x: r.left, y: r.bottom + 4 }); }, { disabled: !!net })}
+              (e) => { const r = e.currentTarget.getBoundingClientRect(); setPullMenu({ x: r.left, y: r.bottom + 4 }); }, { disabled: !!net, count: sync.behind, title: countTitle("Pull", sync.behind, "to get") })}
             {toolBtn("Push", net === "push" ? <Loader2 size={14} className="animate-spin" /> : <ArrowUpFromLine size={14} />,
-              () => void push(), { disabled: !!net })}
+              () => void push(), { disabled: !!net, count: sync.ahead, title: countTitle("Push", sync.ahead, "to send") })}
             {toolBtn("Branch", <GitBranchPlus size={14} />, newBranch, { title: "New branch" })}
             {/* The branch asked of git at the click, not taken from the log, which can be behind. */}
-            {toolBtn("PR", <GitPullRequest size={14} />, () => void gitHead(root).catch(() => null).then((h) => { const b = h?.branch || currentBranch(); if (b) setPrFor({ head: b }); }),
+            {toolBtn(prHost?.kind === "gitlab" ? "MR" : "PR", <GitPullRequest size={14} />, () => void gitHead(root).catch(() => null).then((h) => { const b = h?.branch || currentBranch(); if (b) setPrFor({ head: b }); }),
               { disabled: !currentBranch(), title: `Create a ${prNoun} for the current branch` })}
             {toolBtn("Stash", <Archive size={14} />,
               (e) => { const r = e.currentTarget.getBoundingClientRect(); setStashMenu({ x: r.left, y: r.bottom + 4 }); },
@@ -1507,7 +1529,7 @@ export function GitGraph({ root, onOpenCommit, onConfirm, onRepoChanged, rel, fo
           );
         })}
         <div style={{ height: (vms.length - last) * RH }} />
-        {commits.length >= PAGE && commits.length % PAGE === 0 && (
+        {hasMore(commits) && (
           <div className="flex justify-center py-2">
             <button onClick={loadMore} disabled={more} className={secondaryBtn}>
               {more ? <Loader2 size={12} className="animate-spin" /> : null} Load more
@@ -1551,7 +1573,7 @@ export function GitGraph({ root, onOpenCommit, onConfirm, onRepoChanged, rel, fo
           onDone={(url) => {
             window.dispatchEvent(new CustomEvent(PR_CHANGED, { detail: root })); // this graph's pills and any open list
             if (url) onConfirm?.({
-              title: "Pull request created", confirmLabel: "OK", danger: false, acknowledge: true, onConfirm: () => {},
+              title: `${prNoun[0].toUpperCase()}${prNoun.slice(1)} created`, confirmLabel: "OK", danger: false, acknowledge: true, onConfirm: () => {},
               body: <button onClick={() => void openExternal(url)} className="break-all text-left text-[var(--accent)] hover:underline">{url}</button>,
             });
           }}

@@ -99,15 +99,23 @@ async function pull(dir: string, args: string[]): Promise<string> {
 }
 export const gitPull = (dir: string) => pull(dir, ["pull", "--ff-only"]);
 export const gitPullRebase = (dir: string) => pull(dir, ["pull", "--rebase"]);
-/** Quiet: the refresh button's, run on every press. Then every tag: a plain fetch leaves out one whose commits are on
- *  no branch, such as a release merged only for its tag. Apart, since git fails that fetch over a tag that was moved on
- *  the remote (it keeps the local one), and the rest arrived all the same. */
+/** Force the branch over its remote copy, after a rebase or an amend. Refused by git when the remote has commits this
+ *  branch never had, even ones already fetched (--force-if-includes), as opening the graph fetches by itself. */
+export async function gitPushForce(dir: string): Promise<string> {
+  const branch = await branchOf(dir);
+  return told(() => gitRun(dir, ["push", "--force-with-lease", "--force-if-includes"]), () => said(dir, `Force pushed ${branch}`), said(dir, `Force pushing ${branch}…`));
+}
+/** The commits its remote copy has and the branch does not, "hash subject", newest first. */
+export const gitReplaced = (dir: string) => gitRun(dir, ["log", "--format=%h %s", "HEAD..@{upstream}"]).then(lines);
+/** Quiet: the refresh button's, run on every press. Then the other remotes and every tag: a plain fetch asks one remote,
+ *  and leaves out a tag whose commits are on no branch, such as a release merged only for its tag. Apart, since that
+ *  fails over a remote that is gone or a tag that was moved (git keeps the local one), and the rest arrived all the same. */
 export async function gitFetch(dir: string): Promise<void> {
   await gitRun(dir, ["fetch", "--prune"]);
-  await gitRun(dir, ["fetch", "--tags"]).catch((e) => console.warn("[git] fetching tags failed", e));
+  await gitRun(dir, ["fetch", "--all", "--prune", "--tags"]).catch((e) => console.warn("[git] fetching the other remotes and tags failed", e));
 }
 export const gitPushBranch = (dir: string, remote: string, name: string) =>
-  told(() => gitRun(dir, ["push", "-u", remote, name]), () => said(dir, `Pushed ${name} to ${remote}`), said(dir, `Pushing ${name}…`));
+  told(() => gitRun(dir, ["push", "-u", remote, `refs/heads/${name}`]), () => said(dir, `Pushed ${name} to ${remote}`), said(dir, `Pushing ${name}…`));
 export const gitRemotes = (dir: string) => gitRun(dir, ["remote"]).then(lines, () => [] as string[]);
 export const gitRemoteUrl = (dir: string, name: string) => gitRun(dir, ["remote", "get-url", name]).then((s) => s.trim());
 /** Fetch pull request N's head from `remote`, so its commits can be diffed here. `gitlab`: a merge request's. */
@@ -124,14 +132,17 @@ export async function gitHead(dir: string): Promise<{ hash: string; branch: stri
 }
 export const gitBranchAt = (dir: string, name: string, rev: string) =>
   told(() => gitRun(dir, ["checkout", "-b", name, rev]), () => said(dir, `Created ${name}`, `at ${short(rev)}, checked out`));
-/** Revert a commit; a merge is reverted against its first parent. */
+/** What a merge's change is taken against, its first parent; git refuses to guess. Nothing for a plain commit. */
+const mainline = async (dir: string, rev: string) =>
+  ((await gitRun(dir, ["rev-list", "--parents", "-n", "1", rev])).trim().split(/\s+/).length > 2 ? ["-m", "1"] : []);
 export async function gitRevert(dir: string, rev: string): Promise<string> {
-  const parents = (await gitRun(dir, ["rev-list", "--parents", "-n", "1", rev])).trim().split(/\s+/);
-  return told(() => gitRun(dir, parents.length > 2 ? ["revert", "--no-edit", "-m", "1", rev] : ["revert", "--no-edit", rev]),
-    () => said(dir, `Reverted ${short(rev)}`));
+  const m = await mainline(dir, rev);
+  return told(() => gitRun(dir, ["revert", "--no-edit", ...m, rev]), () => said(dir, `Reverted ${short(rev)}`));
 }
-export const gitCherryPick = (dir: string, rev: string) =>
-  told(() => gitRun(dir, ["cherry-pick", rev]), () => said(dir, `Cherry-picked ${short(rev)}`));
+export async function gitCherryPick(dir: string, rev: string): Promise<string> {
+  const m = await mainline(dir, rev);
+  return told(() => gitRun(dir, ["cherry-pick", ...m, rev]), () => said(dir, `Cherry-picked ${short(rev)}`));
+}
 export async function gitResetTo(dir: string, rev: string, mode: "soft" | "mixed" | "hard" | "keep"): Promise<string> {
   const branch = await branchOf(dir);
   return told(() => gitRun(dir, ["reset", `--${mode}`, rev]), () => said(dir, `Reset ${branch || "HEAD"} to ${short(rev)}`, `${mode} reset`));
@@ -156,7 +167,7 @@ export const gitMergeBase = (dir: string, a: string, b: string) => gitRun(dir, [
 // ---- an operation that stopped half way --------------------------------------------------------
 
 /**
- * "" when the repo is idle, else "merge" | "revert" | "cherry-pick" | "rebase": the operation it
+ * "" when the repo is idle, else "merge" | "revert" | "cherry-pick" | "rebase" | "squash": the operation it
  * stopped in. Read from the repo's own git folder, found by git, so it is right from a subfolder,
  * a worktree or a submodule too (`<dir>\.git` is none of those).
  */
@@ -168,6 +179,8 @@ export async function gitPendingOp(dir: string): Promise<string> {
                              ["rebase-merge", "rebase"], ["rebase-apply", "rebase"]] as const) {
     if (names.has(file)) return op;
   }
+  // A squash merge leaves only its message. One left behind with nothing staged is not in progress.
+  if (names.has("SQUASH_MSG") && !(await succeeds(dir, ["diff", "--cached", "--quiet"]))) return "squash";
   return "";
 }
 /**
@@ -189,11 +202,13 @@ export async function gitContinueOp(dir: string, op: string) {
   return told(() => gitRun(dir, ["rebase", "revert", "cherry-pick"].includes(op)
     // No editor: git would otherwise wait on one for the message, with no window to show it in.
     ? ["-c", "core.editor=true", op, "--continue"]
-    : ["commit", "--no-edit"]), () => said(dir, `Finished the ${op}`));
+    // strip: with no editor, git would leave its "# Conflicts:" lines in the message.
+    : ["commit", "--no-edit", "--cleanup=strip"]), () => said(dir, `Finished the ${op}`));
 }
 /** Abandon it, restoring the state before it started. */
 export const gitAbortOp = (dir: string, op: string) =>
-  told(() => gitRun(dir, [["revert", "cherry-pick", "rebase"].includes(op) ? op : "merge", "--abort"]), () => said(dir, `Abandoned the ${op}`));
+  // A squash has no --abort; this is what merge's does.
+  told(() => gitRun(dir, op === "squash" ? ["reset", "--merge"] : [["revert", "cherry-pick", "rebase"].includes(op) ? op : "merge", "--abort"]), () => said(dir, `Abandoned the ${op}`));
 
 // ---- branches and tags -----------------------------------------------------------------------
 
@@ -202,14 +217,14 @@ export const gitBranchRename = (dir: string, from: string, to: string) =>
 export const gitBranchDelete = (dir: string, name: string, force = false) =>
   told(() => gitRun(dir, ["branch", force ? "-D" : "-d", name]), () => said(dir, `Deleted ${name}`));
 export const gitBranchDeleteRemote = (dir: string, remote: string, name: string) =>
-  told(() => gitRun(dir, ["push", remote, "--delete", name]), () => said(dir, `Deleted ${name} from ${remote}`), said(dir, `Deleting ${name} from ${remote}…`));
+  told(() => gitRun(dir, ["push", remote, "--delete", `refs/heads/${name}`]), () => said(dir, `Deleted ${name} from ${remote}`), said(dir, `Deleting ${name} from ${remote}…`));
 /** A lightweight tag, or an annotated one when there is a message. */
 export const gitTag = (dir: string, name: string, rev: string, message = "") =>
   told(() => gitRun(dir, message.trim() ? ["tag", "-a", name, rev, "-m", message] : ["tag", name, rev]), () => said(dir, `Tagged ${short(rev)} as ${name}`));
 export const gitTagDelete = (dir: string, name: string) =>
   told(() => gitRun(dir, ["tag", "-d", name]), () => said(dir, `Deleted tag ${name}`));
 export const gitTagPush = (dir: string, remote: string, name: string) =>
-  told(() => gitRun(dir, ["push", remote, name]), () => said(dir, `Pushed tag ${name} to ${remote}`), said(dir, `Pushing tag ${name}…`));
+  told(() => gitRun(dir, ["push", remote, `refs/tags/${name}`]), () => said(dir, `Pushed tag ${name} to ${remote}`), said(dir, `Pushing tag ${name}…`));
 export const gitTagDeleteRemote = (dir: string, remote: string, name: string) =>
   told(() => gitRun(dir, ["push", remote, "--delete", `refs/tags/${name}`]), () => said(dir, `Deleted tag ${name} from ${remote}`));
 
@@ -223,6 +238,8 @@ export function gitStash(dir: string, kind: "" | "untracked" | "staged" = "", me
   if (message.trim()) args.push("-m", message);
   return told(() => gitRun(dir, args), (out) => /no local changes/i.test(out) ? said(dir, "Nothing to stash") : said(dir, "Stashed the changes", message.trim()));
 }
+/** The latest stash's commit, "" with none: whether a stash was made, and whether it is still the latest. */
+export const gitStashTip = (dir: string) => gitRun(dir, ["rev-parse", "--verify", "-q", "refs/stash"]).then((s) => s.trim(), () => "");
 const stashRef = (index?: number) => (index === undefined ? [] : [`stash@{${index}}`]);
 const stashName = (index?: number) => (index ? `stash ${index}` : "the stash");
 export const gitStashApply = (dir: string, index?: number) =>

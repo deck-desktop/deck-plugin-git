@@ -4,10 +4,11 @@
 import { useEffect, useState } from "react";
 import { ChevronRight, GitBranch, LocateFixed, Undo2 } from "lucide-react";
 import { AnimatePresence } from "framer-motion";
-import { gitCommitFiles, type CommitFile, type GraphCommit } from "../../shim/bridge.js";
+import { type CommitFile, type GraphCommit } from "../../shim/bridge.js";
 import { Button, Group, Row, Sheet, toast, useNav } from "../../shim/mobile.js";
 import { gitBranchAt, gitCheckoutDetach, gitRevert } from "../git";
 import { Avatar } from "../avatar";
+import { commitFiles } from "../commitfiles";
 import { ago, dirOf, nameOf } from "./parts";
 import { useRepoNow } from "./useRepo";
 import { MobileDiff } from "./MobileDiff";
@@ -20,7 +21,7 @@ export function MobileCommit({ c }: { c: GraphCommit }) {
   const [naming, setNaming] = useState<string | null>(null);
   useEffect(() => {
     let live = true;
-    gitCommitFiles(root, c.hash).then((f) => { if (live) setFiles(f); }, (e) => { console.warn("[git] reading a commit's files failed", e); if (live) setFiles([]); });
+    commitFiles(root, c.hash).then((f) => { if (live) setFiles(f); }, (e) => { console.warn("[git] reading a commit's files failed", e); if (live) setFiles([]); });
     return () => { live = false; };
   }, [root, c.hash]);
   const act = async (what: string, done: string, run: () => Promise<unknown>) => {
