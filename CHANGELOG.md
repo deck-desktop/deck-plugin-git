@@ -1,7 +1,10 @@
 # Changelog
 
-## Unreleased
+## 1.13.0 (2026-12-24)
 
+- On Deck's phone app the Git tab has a view made for the phone: the graph, changes, committing,
+  diffs, and switching, making, pushing and pulling branches. Needs Deck 1.26.0 on the PC; the rest
+  works from 1.24.0.
 - The graph is ordered by commit date, which puts a freshly rebased branch at the top, as GitLab's
   graph does. **Order commits by** in the plugin's settings brings back author date.
 - Fetching brings every tag, so commits held only by a tag, such as a release merged outside every

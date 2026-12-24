@@ -29,6 +29,7 @@ a pane. Open it from the **+** beside your tabs and choose **Git**.
 - **Diffs** for every change, side by side or inline, images included.
 - **Pull requests** on GitHub (`gh`) and GitLab (`glab`): list, review the files and commits,
   comment on a line, reply, resolve, merge, close, check out, and create one from a branch.
+- **On Deck's phone app**: the graph, changes, committing, diffs and branches, drawn for a phone.
 - The graph refreshes while it is on screen, so a commit made in a terminal or by an agent shows
   up.
 
