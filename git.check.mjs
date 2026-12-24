@@ -174,7 +174,61 @@ try {
   try { await g.gitFetch(dir); } finally { console.warn = warn; }
   assert.equal(sh("log", "-1", "--format=%s", "release"), "release only");
   assert.equal(sh("rev-parse", "moved"), sh("rev-parse", "main"), "the local tag is left as it was");
-  assert.match(warned.join(), /fetching tags failed/);
+  assert.match(warned.join(), /tags failed/);
+
+  // A second remote is fetched too.
+  const other = join(bare, "other.git"); execFileSync("git", ["init", "-q", "--bare", other]);
+  sh("push", "-q", other, "main:refs/heads/elsewhere"); sh("remote", "add", "two", other);
+  console.warn = () => {};
+  try { await g.gitFetch(dir); } finally { console.warn = warn; }
+  assert.equal(sh("rev-parse", "two/elsewhere"), sh("rev-parse", "main"));
+
+  // A tag and a branch of one name are each pushed as what they are.
+  sh("branch", "same"); sh("tag", "same", "main~1");
+  await g.gitTagPush(dir, "origin", "same"); await g.gitPushBranch(dir, "origin", "same");
+  assert.equal(sh("ls-remote", "origin", "refs/tags/same").slice(0, 40), sh("rev-parse", "main~1"));
+  await g.gitBranchDeleteRemote(dir, "origin", "same");
+  assert.equal(sh("ls-remote", "origin", "refs/heads/same"), "");
+  assert.notEqual(sh("ls-remote", "origin", "refs/tags/same"), "");
+
+  // An amended commit is refused, then forced; a remote commit this branch never had is not overwritten, even fetched.
+  await g.gitPush(dir);
+  const old = sh("log", "-1", "--format=%h %s");
+  sh("commit", "-q", "--amend", "--allow-empty", "-m", "rewritten");
+  await assert.rejects(g.gitPush(dir), /non-fast-forward/);
+  assert.deepEqual(await g.gitReplaced(dir), [old]);
+  await g.gitPushForce(dir);
+  assert.equal(sh("rev-parse", "origin/main"), sh("rev-parse", "main"));
+  const theirs = sh("commit-tree", "HEAD^{tree}", "-p", "HEAD", "-m", "someone else's");
+  sh("push", "-q", bare, `${theirs}:refs/heads/main`); sh("fetch", "-q", "origin");
+  sh("commit", "-q", "--amend", "--allow-empty", "-m", "rewritten again");
+  await assert.rejects(g.gitPushForce(dir), /rejected/);
+
+  // A merge is cherry-picked as what it brought in.
+  sh("checkout", "-q", "-B", "side2", "main"); write("n.txt", "n\n"); sh("add", "n.txt"); sh("commit", "-qm", "n");
+  sh("checkout", "-q", "-B", "joined", "main"); sh("merge", "-q", "--no-ff", "--no-edit", "side2");
+  sh("checkout", "-q", "-B", "target", "main");
+  await g.gitCherryPick(dir, "joined");
+  assert.equal(sh("show", "--name-only", "--format="), "n.txt");
+
+  // A squash merge stopped on conflicts is an operation to continue or abandon, like a merge.
+  sh("checkout", "-q", "-B", "sqa", "main"); write("a.txt", "sqa\n"); sh("commit", "-qam", "squashed work");
+  sh("checkout", "-q", "main"); write("a.txt", "mine\n"); sh("commit", "-qam", "mine");
+  await assert.rejects(g.gitMergeAs(dir, "sqa", "squash"), /CONFLICT|conflict/);
+  assert.equal(await g.gitPendingOp(dir), "squash");
+  await g.gitAbortOp(dir, "squash");
+  assert.equal(await g.gitPendingOp(dir), "");
+  assert.equal(sh("status", "--porcelain", "-uno"), "");
+  assert.deepEqual(readdirSync(join(dir, ".git")).filter((f) => f === "SQUASH_MSG"), []);
+  await g.gitMergeAs(dir, "sqa", "squash").catch(() => {});
+  write("a.txt", "both\n"); sh("add", "a.txt");
+  await g.gitContinueOp(dir, "squash");
+  assert.equal(await g.gitPendingOp(dir), "");
+  assert.match(sh("log", "-1", "--format=%B"), /squashed work/);
+  assert.doesNotMatch(sh("log", "-1", "--format=%B"), /^#/m);
+
+  // The latest stash is known by its commit; stashing nothing leaves it as it was.
+  assert.equal(await g.gitStashTip(dir), "");
 } finally {
   rmSync(dir, { recursive: true, force: true });
   rmSync(bare, { recursive: true, force: true });

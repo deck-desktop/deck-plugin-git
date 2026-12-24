@@ -1,56 +1,70 @@
-// The graph's log, in the order Settings › Git says (`commitOrder`): by commit date, which a
-// rebase or an amend moves to now (the order of GitLab's graph), read here, or by author date, which Deck reads.
-import { configRead, gitLogGraph, gitRun, type GraphCommit } from "../shim/bridge.js";
+// The graph's log, a page at a time, in the order Settings › Git says (`commitOrder`): by commit date, which a
+// rebase or an amend moves to now (the order of GitLab's graph), or by author date. Each row is dated by the same.
+import { configRead, gitRun, type GraphCommit } from "../shim/bridge.js";
 
 type Order = "author" | "commit";
-/** Commits per page, as many as Deck's gitLogGraph gives. */
+/** Commits per page. */
 const PAGE = 2000;
 
-/** The order each loaded log was read in, by its first commit, which later pages leave in place. */
-const orders = new WeakMap<GraphCommit, Order>();
+/** How a loaded log was read, by its first commit, which later pages leave in place. `read`: how many commits git
+ *  gave, which is more than the rows shown when there are stashes; `more`: whether git may have others. */
+const pages = new WeakMap<GraphCommit, { order: Order; read: number; more: boolean }>();
 
 const setting = (): Promise<Order> => configRead("settings")
   .then((t) => (t.trim() && JSON.parse(t).commitOrder === "author" ? "author" as const : "commit" as const))
   .catch((e) => { console.warn("[git] settings load failed", e); return "commit" as const; });
 
-/** gitLogGraph by commit date, with the same rows (log_graph_sync in Deck's git.rs), each dated by its commit date. */
-async function byCommitDate(dir: string, skip: number, rel?: string, refs?: string[]): Promise<GraphCommit[]> {
-  // Every stash by its hash: refs/stash is only the latest one, so it is left out of --all.
-  const stashes = rel ? [] : (await gitRun(dir, ["stash", "list", "--format=%H"]).catch(() => "")).split("\n").map((h) => h.trim()).filter(Boolean);
-  const picked = (refs ?? []).filter((r) => r.trim());
-  const out = await gitRun(dir, ["log", "--exclude=refs/stash", "--date-order", "-n", String(PAGE), "--skip", String(skip),
-    "--date=format:%d %b %Y", "--pretty=format:%H%x1f%P%x1f%an%x1f%cd%x1f%s%x1f%D%x1f%b%x1f%ae%x1f%ct%x1e",
-    ...(rel ? ["--follow", "--", rel] : [...(picked.length ? picked : ["--all"]), ...stashes])]);
-  // A stash's second and third parents hold its index and untracked files: not commits to show.
-  const inner = new Set<string>();
-  const rows = out.split("\x1e").map((r) => r.replace(/^\n+/, "")).filter((r) => r.trim()).map((r): GraphCommit => {
+async function readLog(dir: string, order: Order, skip: number, count: number, rel?: string, refs?: string[]) {
+  // Every stash by its hash: refs/stash is only the latest one, so it is left out of --all. A stash's second and
+  // third parents hold its index and untracked files: not commits to show.
+  const stashes = rel ? [] : (await gitRun(dir, ["stash", "list", "--format=%H %P"]).catch(() => ""))
+    .split("\n").map((l) => l.trim().split(" ")).filter((l) => l[0]);
+  const at = new Map(stashes.map(([h], i) => [h, i])), inner = new Set(stashes.flatMap((s) => s.slice(2)));
+  const d = order === "commit" ? "c" : "a";
+  const out = await gitRun(dir, ["log", "--exclude=refs/stash", order === "commit" ? "--date-order" : "--author-date-order",
+    "-n", String(count), "--skip", String(skip), "--date=format:%d %b %Y",
+    `--pretty=format:%H%x1f%P%x1f%an%x1f%${d}d%x1f%s%x1f%D%x1f%b%x1f%ae%x1f%${d}t%x1e`,
+    // The -- at the end: a branch named like a folder is the branch.
+    ...(rel ? ["--follow", "--", rel] : [...(refs?.length ? refs : ["--all"]), ...at.keys(), "--"])]);
+  const all = out.split("\x1e").map((r) => r.replace(/^\n+/, "")).filter((r) => r.trim()).map((r): GraphCommit => {
     const [hash, ps, author, date, subject, names, body, email, time] = r.split("\x1f");
-    const parents = ps.split(" ").filter(Boolean);
-    const at = stashes.indexOf(hash);
-    const tips = names.split(", ").map((n) => n.trim()).filter((n) => n && !(at >= 0 && n.includes("stash")));
-    if (at >= 0) { tips.unshift(`stash@{${at}}`); parents.splice(1).forEach((p) => inner.add(p)); }
+    const parents = ps.split(" ").filter(Boolean), n = at.get(hash);
+    let tips = names.split(", ").map((t) => t.trim()).filter(Boolean);
+    if (n !== undefined) { tips = [`stash@{${n}}`, ...tips.filter((t) => !t.includes("stash"))]; parents.splice(1); }
     return { hash, parents, author, email, date, subject, body: body.trim(), refs: tips, time: Number(time) || 0 };
   });
-  return rows.filter((r) => !inner.has(r.hash));
+  return { rows: all.filter((r) => !inner.has(r.hash)), read: all.length, more: all.length === count };
 }
 
-const read = (order: Order | undefined, dir: string, skip: number, rel?: string, refs?: string[]) =>
-  (order === "commit" ? byCommitDate : gitLogGraph)(dir, skip, rel, refs);
-
-/** The first page of the log. */
-export async function logGraph(dir: string, rel?: string, refs?: string[]): Promise<GraphCommit[]> {
+/** The first page of the log; read again over `had`, as many commits as that one had loaded. */
+export async function logGraph(dir: string, rel?: string, refs?: string[], had?: GraphCommit[]): Promise<GraphCommit[]> {
   const order = await setting();
-  const log = await read(order, dir, 0, rel, refs);
-  if (log[0]) orders.set(log[0], order);
-  return log;
+  const { rows, read, more } = await readLog(dir, order, 0, Math.max(PAGE, (had?.[0] && pages.get(had[0])?.read) ?? 0), rel, refs);
+  if (rows[0]) pages.set(rows[0], { order, read, more });
+  return rows;
 }
+
+/** Whether there are commits after `log`. */
+export const hasMore = (log: GraphCommit[]) => !!(log[0] && pages.get(log[0])?.more);
 
 /** The page after `log`, in the order `log` was read in: in another, commits would repeat or go missing. */
-export const nextLogPage = (dir: string, log: GraphCommit[], rel?: string, refs?: string[]) =>
-  read(log[0] && orders.get(log[0]), dir, log.length, rel, refs);
+export async function nextLogPage(dir: string, log: GraphCommit[], rel?: string, refs?: string[]): Promise<GraphCommit[]> {
+  const p = log[0] && pages.get(log[0]);
+  if (!p?.more) return [];
+  const next = await readLog(dir, p.order, p.read, PAGE, rel, refs);
+  p.read += next.read;
+  p.more = next.more;
+  return next.rows;
+}
 
 /** Whether `log` was read in another order than the setting now asks for. */
 export async function orderChanged(log: GraphCommit[]): Promise<boolean> {
-  const was = log[0] && orders.get(log[0]);
-  return !!was && was !== await setting();
+  const p = log[0] && pages.get(log[0]);
+  return !!p && p.order !== await setting();
+}
+
+/** The refs of a branch filter that still exist: git refuses the whole log over one that was deleted. */
+export async function liveRefs(dir: string, refs: string[]): Promise<string[]> {
+  const live = await Promise.all(refs.map((r) => gitRun(dir, ["rev-parse", "--verify", "-q", `${r}^{commit}`]).then(() => true, () => false)));
+  return refs.filter((_, i) => live[i]);
 }

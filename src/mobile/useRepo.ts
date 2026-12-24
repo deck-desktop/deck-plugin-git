@@ -37,7 +37,7 @@ export function useRepo(cwd: string): Repo | null {
   const reload = async () => {
     if (!root) return;
     const [c, s, i] = await Promise.all([
-      logGraph(root).catch((e) => { console.warn("[git] reading the history failed", e); return null; }),
+      logGraph(root, undefined, undefined, commits).catch((e) => { console.warn("[git] reading the history failed", e); return null; }),
       gitStatus(root).catch(() => null), // between two git commands: the next read has it
       gitInfo(root).catch(() => null),
     ]);

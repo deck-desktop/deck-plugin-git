@@ -5,7 +5,19 @@
 - The graph is ordered by commit date, which puts a freshly rebased branch at the top, as GitLab's
   graph does. **Order commits by** in the plugin's settings brings back author date.
 - Fetching brings every tag, so commits held only by a tag, such as a release merged outside every
-  branch, show in the graph.
+  branch, show in the graph. It also fetches every remote, not only one.
+- Pull and Push show how many commits there are to get and to send.
+- Pushing a branch rewritten by a rebase or an amend asks whether to force push, and lists the
+  remote commits that would be replaced. Git refuses it if the remote has work the branch never had.
+- A merge commit lists the files it brought in, rather than "No files changed in this commit".
+- A merge commit can be cherry-picked.
+- A squash merge stopped by conflicts gets the banner with **Continue** and **Abandon**.
+- **Load more** shows in a repository with stashes, and a refresh keeps the commits already loaded.
+- The branch filter lists branches made since the graph opened, and clears itself when the branch
+  it shows is deleted.
+- Undo is not offered after a stash that had nothing to stash, and no longer pops an older stash.
+- Pushing or deleting works when a branch and a tag share a name.
+- GitLab repositories say MR rather than PR on the toolbar.
 
 ## 1.12.0 (2026-12-12)
 

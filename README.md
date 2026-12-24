@@ -15,12 +15,15 @@ a pane. Open it from the **+** beside your tabs and choose **Git**.
   edit it by hand; it is saved as you go. **Side by side** shows both sides' full files above it,
   **Take all current** or **Take all incoming** settles the whole file, and **Mark as Resolved**
   stages it once no block is left. A banner over the graph offers **Continue** or **Abandon** for
-  the merge, rebase or cherry-pick, and turns green when nothing is left to resolve.
+  the merge, squash, rebase or cherry-pick, and turns green when nothing is left to resolve.
 - **Branches, tags, commits and stashes** from their right-click menus: check out, create, rename,
   push, delete, merge (merge commit, fast-forward or squash), rebase, reset, cherry-pick, revert,
   stash with or without untracked files, apply, pop, drop. Double-click a branch to check it out
   (a remote one as a new local branch tracking it). Drag one branch onto another to merge
   or rebase it.
+- **Pull and Push** show how many commits there are to get and to send. A branch rewritten by a
+  rebase or an amend is force pushed after asking, with the remote commits it replaces listed; git
+  refuses if the remote has work the branch never had. Fetching covers every remote and tag.
 - **Undo** (Ctrl+Z) takes back the last checkout, merge, rebase, reset, commit or stash made here.
 - **File history**: one file's commits, following renames.
 - **Diffs** for every change, side by side or inline, images included.
